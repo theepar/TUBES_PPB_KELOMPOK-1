@@ -83,7 +83,7 @@ class _AdminAkunPageState extends State<AdminAkunPage> {
                           return;
                         }
                         if (context.mounted) {
-                          jalankanAksi(
+                          await jalankanAksi(
                             context,
                             () => store.ubahAkun(
                               current,
@@ -110,7 +110,7 @@ class _AdminAkunPageState extends State<AdminAkunPage> {
                               'Ubah role akun menjadi $role?',
                             ) &&
                             context.mounted) {
-                          jalankanAksi(
+                          await jalankanAksi(
                             context,
                             () => store.ubahAkun(current, role: role),
                           );
@@ -130,7 +130,7 @@ class _AdminAkunPageState extends State<AdminAkunPage> {
                               aksi: 'Hapus',
                             ) &&
                             context.mounted) {
-                          final berhasil = jalankanAksi(
+                          final berhasil = await jalankanAksi(
                             context,
                             () => store.hapusAkun(current),
                           );

@@ -103,7 +103,7 @@ class _AdminPostinganPageState extends State<AdminPostinganPage> {
                                       aksi: 'Hapus',
                                     ) &&
                                     context.mounted) {
-                                  jalankanAksi(
+                                  await jalankanAksi(
                                     context,
                                     () =>
                                         store.moderasiJasa(talent, hapus: true),

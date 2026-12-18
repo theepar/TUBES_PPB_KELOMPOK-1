@@ -85,12 +85,13 @@ class AdminKeamananPage extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () async {
                 if (await konfirmasi(
-                  context,
-                  'Keluar dari akun admin?',
-                  'Sesi admin akan ditutup.',
-                  aksi: 'Keluar',
-                )) {
-                  store.logout();
+                      context,
+                      'Keluar dari akun admin?',
+                      'Sesi admin akan ditutup.',
+                      aksi: 'Keluar',
+                    ) &&
+                    context.mounted) {
+                  await jalankanAksi(context, store.logout);
                 }
               },
               icon: const Icon(Icons.logout),

@@ -21,6 +21,7 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
   late final _lokasi = TextEditingController(text: widget.akun?.lokasi);
   final _password = TextEditingController();
   String _role = 'pencari';
+  bool _memuat = false;
   bool get _edit => widget.akun != null;
 
   @override
@@ -35,14 +36,19 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
   String? _wajib(String? value, String label) =>
       value == null || value.trim().isEmpty ? '$label wajib diisi' : null;
 
-  void _simpan() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _simpan() async {
+    if (_memuat || !_formKey.currentState!.validate()) return;
     final store = DemoStore.instance;
-    final berhasil = jalankanAksi(context, () {
+    setState(() => _memuat = true);
+    final berhasil = await jalankanAksi(context, () async {
       if (_edit) {
-        store.ubahAkun(widget.akun!, nama: _nama.text, lokasi: _lokasi.text);
+        await store.ubahAkun(
+          widget.akun!,
+          nama: _nama.text,
+          lokasi: _lokasi.text,
+        );
       } else {
-        store.tambahAkun(
+        await store.tambahAkun(
           _nama.text,
           _email.text,
           _password.text,
@@ -51,6 +57,8 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
         );
       }
     });
+    if (!mounted) return;
+    setState(() => _memuat = false);
     if (!berhasil) return;
     Navigator.pop(context);
     pesanInfo(context, _edit ? 'Akun diperbarui' : 'Akun ditambahkan');
@@ -132,7 +140,19 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
                     ),
                   ],
                   const SizedBox(height: 32),
-                  FilledButton(onPressed: _simpan, child: const Text('Simpan')),
+                  FilledButton(
+                    onPressed: _memuat ? null : _simpan,
+                    child: _memuat
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Simpan'),
+                  ),
                 ],
               ),
             ),
