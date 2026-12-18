@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/app_route.dart';
@@ -17,11 +19,13 @@ class OrderDetailSheet extends StatelessWidget {
     BuildContext context,
     String judul,
     String pesan,
-    VoidCallback aksi,
+    FutureOr<void> Function() aksi,
   ) async {
     if (!await konfirmasi(context, judul, pesan)) return;
     if (!context.mounted) return;
-    if (jalankanAksi(context, aksi)) Navigator.pop(context);
+    if (await jalankanAksi(context, aksi) && context.mounted) {
+      Navigator.pop(context);
+    }
   }
 
   Widget _info(String label, String value) => Column(
@@ -111,14 +115,17 @@ class OrderDetailSheet extends StatelessWidget {
               onPressed: () async {
                 final hasil = await mintaTeks(
                   context,
-                  'Tandai selesai (catatan opsional)',
+                  'Kirim hasil pekerjaan (link / catatan)',
+                  wajib: true,
+                  minPanjang: 3,
                 );
                 if (hasil != null &&
                     context.mounted &&
-                    jalankanAksi(
+                    await jalankanAksi(
                       context,
                       () => store.kirimHasil(order, hasil),
-                    )) {
+                    ) &&
+                    context.mounted) {
                   Navigator.pop(context);
                 }
               },
@@ -140,13 +147,15 @@ class OrderDetailSheet extends StatelessWidget {
                   context,
                   'Alasan komplain',
                   wajib: true,
+                  minPanjang: 3,
                 );
                 if (alasan != null &&
                     context.mounted &&
-                    jalankanAksi(
+                    await jalankanAksi(
                       context,
                       () => store.keputusanBuyer(order, false, alasan),
-                    )) {
+                    ) &&
+                    context.mounted) {
                   Navigator.pop(context);
                 }
               },

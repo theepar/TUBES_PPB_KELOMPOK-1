@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/talent.dart';
 import '../../../core/data/demo_store.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/widgets/demo_ui.dart';
 import '../../../core/widgets/app_select.dart';
 import 'pembayaran_page.dart';
@@ -22,8 +23,12 @@ class OrderPage extends StatefulWidget {
 class _OrderPageState extends State<OrderPage> {
   final _formKey = GlobalKey<FormState>();
   late String _paket = widget.paket ?? widget.talent.paketLayanan.first.nama;
-  String _metode = 'BCA';
+  String _metode = 'bca';
   String _catatan = '';
+  late String _namaPemesan = DemoStore.instance.pengguna?.nama ?? '';
+  late String _emailPemesan = DemoStore.instance.pengguna?.email ?? '';
+  String _whatsapp = '';
+  bool _memuat = false;
 
   int get _harga => widget.talent.hargaPaket(_paket);
   int get _biayaLayanan => (_harga * 0.05).round();
@@ -37,10 +42,20 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   Future<void> _kirim() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_memuat || !_formKey.currentState!.validate()) return;
     final store = DemoStore.instance;
+    setState(() => _memuat = true);
     try {
-      final order = store.buatOrder(widget.talent, _paket, _catatan, _metode);
+      final order = await store.buatOrder(
+        widget.talent,
+        _paket,
+        _catatan,
+        _metode,
+        buyerName: _namaPemesan,
+        email: _emailPemesan,
+        whatsapp: _whatsapp,
+      );
+      if (!mounted) return;
       await Navigator.push(
         context,
         AppRoute(builder: (_) => PembayaranPage(order: order)),
@@ -50,8 +65,12 @@ class _OrderPageState extends State<OrderPage> {
         context,
         AppRoute(builder: (_) => const RiwayatOrderPage()),
       );
+    } on ApiException catch (e) {
+      if (mounted) pesanInfo(context, e.message);
     } on StateError catch (e) {
       if (mounted) pesanInfo(context, e.message);
+    } finally {
+      if (mounted) setState(() => _memuat = false);
     }
   }
 
@@ -97,7 +116,11 @@ class _OrderPageState extends State<OrderPage> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      CircleAvatar(child: Text(talent.nama[0])),
+                      CircleAvatar(
+                        child: Text(
+                          talent.nama.isEmpty ? '?' : talent.nama[0],
+                        ),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -136,21 +159,23 @@ class _OrderPageState extends State<OrderPage> {
                     Text('Data Pemesan', style: tema.titleMedium),
                     const SizedBox(height: 8),
                     TextFormField(
-                      initialValue: DemoStore.instance.pengguna?.nama,
+                      initialValue: _namaPemesan,
                       decoration: const InputDecoration(
                         labelText: 'Nama Lengkap *',
                         hintText: 'Contoh: Dinda Rahayu',
                       ),
+                      onChanged: (v) => _namaPemesan = v,
                       validator: _wajib,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
-                      initialValue: DemoStore.instance.pengguna?.email,
+                      initialValue: _emailPemesan,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Alamat Email *',
                         hintText: 'Contoh: dinda@email.com',
                       ),
+                      onChanged: (v) => _emailPemesan = v,
                       validator: (nilai) {
                         if (nilai == null || nilai.trim().isEmpty) {
                           return 'Email wajib diisi';
@@ -168,7 +193,15 @@ class _OrderPageState extends State<OrderPage> {
                         labelText: 'Nomor WhatsApp *',
                         hintText: 'Contoh: 08123456789',
                       ),
-                      validator: _wajib,
+                      onChanged: (v) => _whatsapp = v,
+                      validator: (v) {
+                        final wajib = _wajib(v);
+                        if (wajib != null) return wajib;
+                        if (!RegExp(r'^[+\d\s()-]*$').hasMatch(v!.trim())) {
+                          return 'Format nomor WhatsApp tidak valid';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 24),
                     Text('Detail Pesanan', style: tema.titleMedium),
@@ -192,7 +225,13 @@ class _OrderPageState extends State<OrderPage> {
                         hintText: 'Jelaskan tema, gaya yang diinginkan, dan referensi.',
                         alignLabelWithHint: true,
                       ),
-                      validator: _wajib,
+                      validator: (v) {
+                        final wajib = _wajib(v);
+                        if (wajib != null) return wajib;
+                        return v!.trim().length < 5
+                            ? 'Brief minimal 5 karakter'
+                            : null;
+                      },
                     ),
                     const SizedBox(height: 24),
                     Text('Metode Pembayaran', style: tema.titleMedium),
@@ -208,15 +247,15 @@ class _OrderPageState extends State<OrderPage> {
                       child: const Column(
                         children: [
                           RadioListTile<String>(
-                            value: 'BCA',
+                            value: 'bca',
                             title: Text('Transfer Bank BCA'),
                           ),
                           RadioListTile<String>(
-                            value: 'GoPay',
+                            value: 'gopay',
                             title: Text('GoPay'),
                           ),
                           RadioListTile<String>(
-                            value: 'DANA',
+                            value: 'dana',
                             title: Text('DANA'),
                           ),
                         ],
@@ -230,8 +269,17 @@ class _OrderPageState extends State<OrderPage> {
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: _kirim,
-                      child: const Text('Konfirmasi & Bayar Sekarang'),
+                      onPressed: _memuat ? null : _kirim,
+                      child: _memuat
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('Konfirmasi & Bayar Sekarang'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
