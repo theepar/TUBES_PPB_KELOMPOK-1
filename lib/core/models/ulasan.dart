@@ -12,4 +12,12 @@ class Ulasan {
     required this.rating,
     required this.komentar,
   });
+
+  factory Ulasan.fromJson(Map<String, dynamic> json) => Ulasan(
+    id: '${json['id'] ?? ''}',
+    talentId: '${json['serviceId'] ?? ''}',
+    userId: '${json['userId'] ?? ''}',
+    rating: (json['rating'] as num?)?.toInt() ?? 5,
+    komentar: '${json['comment'] ?? ''}',
+  );
 }

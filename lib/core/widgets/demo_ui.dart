@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../network/api_client.dart';
 import '../theme/app_colors.dart';
 import '../models/pesanan.dart';
 import '../data/demo_store.dart';
@@ -68,12 +71,18 @@ void pesanInfo(BuildContext context, String pesan) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
 }
 
-bool jalankanAksi(BuildContext context, VoidCallback aksi) {
+Future<bool> jalankanAksi(
+  BuildContext context,
+  FutureOr<void> Function() aksi,
+) async {
   try {
-    aksi();
+    await aksi();
     return true;
+  } on ApiException catch (e) {
+    if (context.mounted) pesanInfo(context, e.message);
+    return false;
   } on StateError catch (e) {
-    pesanInfo(context, e.message);
+    if (context.mounted) pesanInfo(context, e.message);
     return false;
   }
 }
@@ -109,6 +118,7 @@ Future<String?> mintaTeks(
   BuildContext context,
   String judul, {
   bool wajib = false,
+  int minPanjang = 0,
   String nilaiAwal = '',
 }) {
   var nilai = nilaiAwal;
@@ -124,9 +134,14 @@ Future<String?> mintaTeks(
           initialValue: nilaiAwal,
           maxLines: 3,
           onChanged: (v) => nilai = v,
-          validator: (v) => wajib && (v == null || v.trim().isEmpty)
-              ? 'Kolom ini wajib diisi'
-              : null,
+          validator: (v) {
+            final teks = (v ?? '').trim();
+            if (wajib && teks.isEmpty) return 'Kolom ini wajib diisi';
+            if (minPanjang > 0 && teks.length < minPanjang) {
+              return 'Minimal $minPanjang karakter';
+            }
+            return null;
+          },
           decoration: const InputDecoration(labelText: 'Catatan'),
         ),
       ),
@@ -149,11 +164,15 @@ Future<String?> mintaTeks(
 Future<void> lihatStatusPembayaran(BuildContext context, Pesanan order) async {
   String status;
   try {
-    status = DemoStore.instance.cekPembayaran(order);
+    status = await DemoStore.instance.cekPembayaran(order);
+  } on ApiException catch (e) {
+    if (context.mounted) pesanInfo(context, e.message);
+    return;
   } on StateError catch (e) {
-    pesanInfo(context, e.message);
+    if (context.mounted) pesanInfo(context, e.message);
     return;
   }
+  if (!context.mounted) return;
   final diterima = status == 'dibayar';
   await showDialog<void>(
     animationStyle: AnimationStyle.noAnimation,

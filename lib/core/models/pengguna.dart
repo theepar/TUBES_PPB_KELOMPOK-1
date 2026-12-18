@@ -30,19 +30,20 @@ class Pengguna {
   });
 
   factory Pengguna.fromJson(Map<String, dynamic> json) => Pengguna(
-    id: json['id'],
-    nama: json['name'] ?? 'Pengguna',
-    email: json['email'] ?? '',
-    lokasi: json['location'] ?? '',
-    role: json['role'] ?? 'penyedia',
-    status: json['status'] ?? 'aktif',
+    id: '${json['id'] ?? ''}',
+    nama: '${json['name'] ?? 'Pengguna'}',
+    email: '${json['email'] ?? ''}',
+    lokasi: '${json['location'] ?? ''}',
+    role: '${json['role'] ?? 'penyedia'}',
+    status: '${json['status'] ?? 'aktif'}',
     saldo: (json['balance'] as num?)?.toInt() ?? 0,
-    avatar: json['avatar'] ?? '',
-    keahlian: json['skills'] ?? '',
-    pengalaman: json['experience'] ?? '',
+    avatar: '${json['avatar'] ?? ''}',
+    keahlian: '${json['skills'] ?? ''}',
+    pengalaman: '${json['experience'] ?? ''}',
     latitude: (json['latitude'] as num?)?.toDouble(),
     longitude: (json['longitude'] as num?)?.toDouble(),
   );
+
   Pengguna copyWith({
     String? nama,
     String? lokasi,
