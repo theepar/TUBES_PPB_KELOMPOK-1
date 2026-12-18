@@ -1,63 +1,84 @@
 part of 'demo_store.dart';
 
 extension DemoStoreSesi on DemoStore {
-  void login(String email, String password) {
-    final user = users
-        .where((u) => u.email.toLowerCase() == email.trim().toLowerCase())
-        .firstOrNull;
-    if (user == null || _passwords[user.email] != password) {
-      throw StateError('Email atau password salah');
+  Future<void> login(String email, String password) async {
+    final res = await _api.post('/auth/login', {
+      'email': email.trim(),
+      'password': password,
+    });
+    final data = Map<String, dynamic>.from(res as Map);
+    final token = data['token'] as String?;
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Token login tidak diterima dari server.');
     }
-    if (user.status == 'diblokir') {
-      aktivitasKeamanan.insert(0, 'Login akun diblokir ditolak: ${user.nama}.');
-      throw StateError('Akun Anda diblokir');
+    _api.simpanToken(token);
+    _pengguna = Pengguna.fromJson(data);
+    await muat();
+  }
+
+  Future<void> loginDemo(String role) async {
+    const emailMap = {
+      'pencari': 'dinda@example.com',
+      'penyedia': 'rizky@example.com',
+      'admin': 'admin@example.com',
+    };
+    final email = emailMap[role];
+    if (email == null) {
+      throw StateError('Akun demo tidak tersedia');
     }
-    _userId = user.id;
-    aktivitasKeamanan.insert(0, '${user.nama} masuk sebagai ${user.role}.');
-    refresh();
+    await login(email, 'demo123');
   }
 
-  void loginDemo(String role) {
-    final user = users.firstWhere((u) => u.role == role && u.status == 'aktif');
-    login(user.email, _passwords[user.email]!);
-  }
-
-  void register(String nama, String email, String password, String lokasi) {
-    email = email.trim().toLowerCase();
-    if (users.any((u) => u.email.toLowerCase() == email)) {
-      throw StateError('Email sudah dipakai');
+  Future<void> register(
+    String nama,
+    String email,
+    String password,
+    String lokasi,
+  ) async {
+    final res = await _api.post('/auth/register', {
+      'name': nama.trim(),
+      'email': email.trim(),
+      'password': password,
+      'location': lokasi.trim(),
+    });
+    final data = Map<String, dynamic>.from(res as Map);
+    final token = data['token'] as String?;
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Token registrasi tidak diterima dari server.');
     }
-    final user = Pengguna(
-      id: idBaru('user'),
-      nama: nama.trim(),
-      email: email,
-      lokasi: lokasi.trim(),
-      role: 'pencari',
-    );
-    users.add(user);
-    _passwords[email] = password;
-    _userId = user.id;
-    refresh();
+    _api.simpanToken(token);
+    _pengguna = Pengguna.fromJson(data);
+    await muat();
   }
 
-  void logout() {
-    _userId = null;
-    refresh();
+  Future<void> logout() async {
+    try {
+      if (_api.punyaToken) {
+        await _api.post('/auth/logout');
+      }
+    } catch (_) {
+      // Tetap bersihkan sesi lokal walau token sudah kedaluwarsa/dicabut.
+    } finally {
+      _kosongkan();
+      refresh();
+    }
   }
 
-  void editProfil(String nama, String lokasi, int warna) {
-    final i = users.indexWhere((u) => u.id == _userId);
-    if (i < 0) return;
-    users[i] = users[i].copyWith(
-      nama: nama.trim(),
-      lokasi: lokasi.trim(),
-      warnaAvatar: warna,
-    );
+  Future<void> editProfil(String nama, String lokasi, int warna) async {
+    if (_pengguna == null) return;
+    _warnaAvatar[_pengguna!.id] = warna;
+    final res = await _api.patch('/users/me', {
+      'name': nama.trim(),
+      'location': lokasi.trim(),
+    });
+    final data = Map<String, dynamic>.from(res as Map);
+    _pengguna = Pengguna.fromJson(data).copyWith(warnaAvatar: warna);
+    _catatPengguna(_pengguna!);
     for (var j = 0; j < daftarTalent.length; j++) {
-      if (daftarTalent[j].ownerId == _userId) {
+      if (daftarTalent[j].ownerId == _pengguna!.id) {
         daftarTalent[j] = daftarTalent[j].copyWith(
-          nama: nama.trim(),
-          lokasi: lokasi.trim(),
+          nama: _pengguna!.nama,
+          lokasi: _pengguna!.lokasi,
         );
       }
     }

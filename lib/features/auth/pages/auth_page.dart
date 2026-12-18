@@ -17,19 +17,33 @@ class _AuthPageState extends State<AuthPage> {
   final _form = GlobalKey<FormState>();
   bool _register = false;
   bool _lihatPassword = false;
+  bool _memuat = false;
   String _nama = '', _email = '', _password = '', _lokasi = '';
-  String? _wajib(String? v) =>
-      v == null || v.trim().isEmpty ? 'Kolom ini wajib diisi' : null;
+  String? _wajib(String? v) {
+    final text = (v ?? '').trim();
+    if (text.isEmpty) return 'Kolom ini wajib diisi';
+    if (text.length < 2) return 'Minimal 2 karakter';
+    return null;
+  }
 
-  void _masuk() {
-    if (!_form.currentState!.validate()) return;
-    jalankanAksi(context, () {
+  Future<void> _masuk() async {
+    if (_memuat || !_form.currentState!.validate()) return;
+    setState(() => _memuat = true);
+    await jalankanAksi(context, () async {
       if (_register) {
-        DemoStore.instance.register(_nama, _email, _password, _lokasi);
+        await DemoStore.instance.register(_nama, _email, _password, _lokasi);
       } else {
-        DemoStore.instance.login(_email, _password);
+        await DemoStore.instance.login(_email, _password);
       }
     });
+    if (mounted) setState(() => _memuat = false);
+  }
+
+  Future<void> _masukDemo(String role) async {
+    if (_memuat) return;
+    setState(() => _memuat = true);
+    await jalankanAksi(context, () => DemoStore.instance.loginDemo(role));
+    if (mounted) setState(() => _memuat = false);
   }
 
   @override
@@ -124,8 +138,17 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                           const SizedBox(height: 20),
                           FilledButton(
-                            onPressed: _masuk,
-                            child: Text(_register ? 'Daftar' : 'Masuk'),
+                            onPressed: _memuat ? null : _masuk,
+                            child: _memuat
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(_register ? 'Daftar' : 'Masuk'),
                           ),
                           const SizedBox(height: AppSpacing.actionGap),
                           TextButton(
@@ -162,17 +185,14 @@ class _AuthPageState extends State<AuthPage> {
                       ('admin', 'Admin'),
                     ])
                       OutlinedButton(
-                        onPressed: () => jalankanAksi(
-                          context,
-                          () => DemoStore.instance.loginDemo(akun.$1),
-                        ),
+                        onPressed: _memuat ? null : () => _masukDemo(akun.$1),
                         child: Text('Demo ${akun.$2}'),
                       ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Demo saja. Semua perubahan hilang setelah aplikasi dimulai ulang.\nPassword akun contoh: demo123',
+                  'Terhubung ke backend SewaSkill.\nPassword akun contoh: demo123',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
                 ),
