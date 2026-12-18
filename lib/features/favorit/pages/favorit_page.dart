@@ -42,7 +42,10 @@ class FavoritPage extends StatelessWidget {
                             'Hapus jasa ini dari favorit?',
                           ) &&
                           context.mounted) {
-                        store.toggleFavorit(talent.id);
+                        await jalankanAksi(
+                          context,
+                          () => store.toggleFavorit(talent.id),
+                        );
                       }
                     },
                     onTap: () => Navigator.push(

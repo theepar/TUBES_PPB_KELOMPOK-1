@@ -19,7 +19,10 @@ class JasaSayaPage extends StatelessWidget {
           aksi: 'Hapus',
         ) &&
         context.mounted) {
-      jalankanAksi(context, () => DemoStore.instance.hapusTalent(talent));
+      await jalankanAksi(
+        context,
+        () => DemoStore.instance.hapusTalent(talent),
+      );
     }
   }
 

@@ -25,6 +25,18 @@ class DetailJasaPage extends StatefulWidget {
 class _DetailJasaPageState extends State<DetailJasaPage> {
   String? _paket;
 
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      final store = DemoStore.instance;
+      if (mounted) {
+        await jalankanAksi(context, () => store.muatUlasan(widget.talent.id));
+      }
+      await store.catatDilihat(widget.talent.id);
+    });
+  }
+
   Future<void> _editUlasan(String talentId, {Ulasan? review}) async {
     var rating = review?.rating ?? 5;
     var komentar = review?.komentar ?? '';
@@ -136,17 +148,18 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
-                    onPressed: () {
-                      if (form.currentState!.validate() &&
-                          jalankanAksi(
-                            context,
-                            () => DemoStore.instance.simpanUlasan(
-                              talentId,
-                              rating,
-                              komentar,
-                              id: review?.id,
-                            ),
-                          )) {
+                    onPressed: () async {
+                      if (!form.currentState!.validate()) return;
+                      final berhasil = await jalankanAksi(
+                        this.context,
+                        () => DemoStore.instance.simpanUlasan(
+                          talentId,
+                          rating,
+                          komentar,
+                          id: review?.id,
+                        ),
+                      );
+                      if (berhasil && ctx.mounted) {
                         Navigator.pop(ctx);
                       }
                     },
@@ -230,7 +243,10 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
             tooltip: store.favorit.contains(t.id)
                 ? 'Hapus favorit'
                 : 'Tambah favorit',
-            onPressed: () => store.toggleFavorit(t.id),
+            onPressed: () => jalankanAksi(
+              context,
+              () => store.toggleFavorit(t.id),
+            ),
             icon: Icon(
               store.favorit.contains(t.id)
                   ? Icons.favorite
@@ -455,7 +471,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                                     aksi: 'Hapus',
                                   ) &&
                                   context.mounted) {
-                                jalankanAksi(
+                                await jalankanAksi(
                                   context,
                                   () => store.hapusUlasan(review),
                                 );

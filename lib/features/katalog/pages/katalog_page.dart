@@ -234,7 +234,10 @@ class _KatalogPageState extends State<KatalogPage> {
           aksi: 'Hapus',
         ) &&
         mounted) {
-      jalankanAksi(context, () => DemoStore.instance.hapusTalent(talent));
+      await jalankanAksi(
+        context,
+        () => DemoStore.instance.hapusTalent(talent),
+      );
     }
   }
 
@@ -345,8 +348,10 @@ class _KatalogPageState extends State<KatalogPage> {
                           ? _menu(t)
                           : null,
                       isFavorit: DemoStore.instance.favorit.contains(t.id),
-                      onToggleFavorit: () =>
-                          DemoStore.instance.toggleFavorit(t.id),
+                      onToggleFavorit: () => jalankanAksi(
+                        context,
+                        () => DemoStore.instance.toggleFavorit(t.id),
+                      ),
                       onTap: () => Navigator.push(
                         context,
                         AppRoute(builder: (_) => DetailJasaPage(talent: t)),

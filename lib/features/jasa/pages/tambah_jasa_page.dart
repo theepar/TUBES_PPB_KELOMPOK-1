@@ -14,10 +14,14 @@ class TambahJasaPage extends StatefulWidget {
 }
 
 class _PaketInput {
+  final String id;
+  final String description;
   final TextEditingController nama;
   final TextEditingController harga;
   _PaketInput({PaketJasa? paket})
-    : nama = TextEditingController(text: paket?.nama),
+    : id = paket?.id ?? '',
+      description = paket?.description ?? '',
+      nama = TextEditingController(text: paket?.nama),
       harga = TextEditingController(text: paket?.harga.toString());
   void dispose() {
     nama.dispose();
@@ -36,6 +40,8 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
       ? [_PaketInput()]
       : widget.talent!.paketLayanan.map((p) => _PaketInput(paket: p)).toList();
   bool get _edit => widget.talent != null;
+  late String _kategori = widget.talent?.category ?? 'desain';
+  bool _memuat = false;
 
   @override
   void dispose() {
@@ -51,13 +57,15 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
   String? _wajib(String? value, String label) =>
       value == null || value.trim().isEmpty ? '$label wajib diisi' : null;
 
-  void _simpan() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _simpan() async {
+    if (_memuat || !_formKey.currentState!.validate()) return;
     final store = DemoStore.instance;
     final link = _portfolio.text.trim();
     final pilihan = List<PaketJasa>.unmodifiable(
       _paket.map(
         (p) => PaketJasa(
+          id: p.id,
+          description: p.description,
           nama: p.nama.text.trim(),
           harga: int.parse(p.harga.text.trim()),
         ),
@@ -69,11 +77,12 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
             lokasi: store.pengguna!.lokasi,
             deskripsi: _deskripsi.text.trim(),
             paketLayanan: pilihan,
+            category: _kategori,
             portfolioUrl: link.isEmpty ? null : link,
             hapusPortfolio: link.isEmpty,
           )
         : Talent(
-            id: store.idBaru('jasa'),
+            id: '',
             ownerId: store.pengguna!.id,
             nama: store.pengguna!.nama,
             bidang: _bidang.text.trim(),
@@ -83,9 +92,17 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
             jumlahUlasan: 0,
             jumlahOrder: 0,
             deskripsi: _deskripsi.text.trim(),
+            category: _kategori,
             portfolioUrl: link.isEmpty ? null : link,
           );
-    if (!jalankanAksi(context, () => store.simpanTalent(talent))) return;
+    setState(() => _memuat = true);
+    final berhasil = await jalankanAksi(
+      context,
+      () => store.simpanTalent(talent, baru: !_edit),
+    );
+    if (!mounted) return;
+    setState(() => _memuat = false);
+    if (!berhasil) return;
     Navigator.pop(context);
     pesanInfo(context, _edit ? 'Jasa diperbarui' : 'Jasa ditambahkan');
   }
@@ -130,7 +147,30 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           labelText: 'Nama jasa',
                           hintText: 'Contoh: Tutor bahasa Inggris',
                         ),
-                        validator: (v) => _wajib(v, 'Nama jasa'),
+                        validator: (v) {
+                          final wajib = _wajib(v, 'Nama jasa');
+                          if (wajib != null) return wajib;
+                          return v!.trim().length < 3
+                              ? 'Nama jasa minimal 3 karakter'
+                              : null;
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      DropdownButtonFormField<String>(
+                        initialValue: _kategori,
+                        decoration: const InputDecoration(
+                          labelText: 'Kategori',
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'desain', child: Text('Desain')),
+                          DropdownMenuItem(value: 'koding', child: Text('Koding')),
+                          DropdownMenuItem(value: 'video', child: Text('Video')),
+                          DropdownMenuItem(value: 'konten', child: Text('Konten')),
+                          DropdownMenuItem(value: 'foto', child: Text('Foto')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _kategori = v);
+                        },
                       ),
                       const SizedBox(height: 20),
                       Container(
@@ -180,7 +220,13 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           labelText: 'Deskripsi',
                           alignLabelWithHint: true,
                         ),
-                        validator: (v) => _wajib(v, 'Deskripsi'),
+                        validator: (v) {
+                          final wajib = _wajib(v, 'Deskripsi');
+                          if (wajib != null) return wajib;
+                          return v!.trim().length < 10
+                              ? 'Deskripsi minimal 10 karakter'
+                              : null;
+                        },
                       ),
                       const SizedBox(height: 20),
                       TextFormField(
@@ -326,7 +372,19 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                 ),
               ),
               const SizedBox(height: 24),
-              FilledButton(onPressed: _simpan, child: const Text('Simpan')),
+              FilledButton(
+                onPressed: _memuat ? null : _simpan,
+                child: _memuat
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Simpan'),
+              ),
             ],
           ),
         ),

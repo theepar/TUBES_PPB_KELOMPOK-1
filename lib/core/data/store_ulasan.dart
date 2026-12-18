@@ -1,39 +1,40 @@
 part of 'demo_store.dart';
 
 extension DemoStoreUlasan on DemoStore {
-  void simpanUlasan(
+  Future<void> simpanUlasan(
     String talentId,
     int rating,
     String komentar, {
     String? id,
-  }) {
+  }) async {
     if (!isPencari || rating < 1 || rating > 5 || komentar.trim().isEmpty) {
       throw StateError('Isi bintang dan komentar');
     }
-    final i = reviews.indexWhere((r) => r.id == id);
-    if (id != null && (i < 0 || reviews[i].userId != _userId)) {
-      throw StateError('Ulasan bukan milik Anda');
-    }
-    final review = Ulasan(
-      id: id ?? idBaru('review'),
-      talentId: talentId,
-      userId: _userId!,
-      rating: rating,
-      komentar: komentar.trim(),
-    );
-    if (i < 0) {
-      reviews.insert(0, review);
+    final body = {'rating': rating, 'comment': komentar.trim()};
+    if (id == null) {
+      await _api.post(
+        '/services/${Uri.encodeComponent(talentId)}/reviews',
+        body,
+      );
     } else {
-      reviews[i] = review;
+      await _api.patch('/reviews/${Uri.encodeComponent(id)}', body);
     }
-    _hitungRating(talentId);
+    await Future.wait([
+      muatUlasan(talentId),
+      _segarkanJasa(talentId),
+    ]);
     refresh();
   }
 
-  void hapusUlasan(Ulasan review) {
-    if (review.userId != _userId) throw StateError('Ulasan bukan milik Anda');
-    reviews.remove(review);
-    _hitungRating(review.talentId);
+  Future<void> hapusUlasan(Ulasan review) async {
+    if (review.userId != _pengguna?.id) {
+      throw StateError('Ulasan bukan milik Anda');
+    }
+    await _api.delete('/reviews/${Uri.encodeComponent(review.id)}');
+    await Future.wait([
+      muatUlasan(review.talentId),
+      _segarkanJasa(review.talentId),
+    ]);
     refresh();
   }
 }
