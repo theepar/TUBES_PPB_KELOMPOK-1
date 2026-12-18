@@ -44,8 +44,8 @@ class ProfilPage extends StatelessWidget {
                     initialValue: nama,
                     decoration: const InputDecoration(labelText: 'Nama'),
                     onChanged: (v) => nama = v,
-                    validator: (v) => v == null || v.trim().isEmpty
-                        ? 'Nama wajib diisi'
+                    validator: (v) => v == null || v.trim().length < 2
+                        ? 'Nama minimal 2 karakter'
                         : null,
                   ),
                   const SizedBox(height: 24),
@@ -53,8 +53,8 @@ class ProfilPage extends StatelessWidget {
                     initialValue: lokasi,
                     decoration: const InputDecoration(labelText: 'Lokasi'),
                     onChanged: (v) => lokasi = v,
-                    validator: (v) => v == null || v.trim().isEmpty
-                        ? 'Lokasi wajib diisi'
+                    validator: (v) => v == null || v.trim().length < 2
+                        ? 'Lokasi minimal 2 karakter'
                         : null,
                   ),
                 ],
@@ -74,13 +74,17 @@ class ProfilPage extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  onPressed: () {
-                    if (form.currentState!.validate()) {
-                      DemoStore.instance.editProfil(
+                  onPressed: () async {
+                    if (!form.currentState!.validate()) return;
+                    final ok = await jalankanAksi(
+                      context,
+                      () => DemoStore.instance.editProfil(
                         nama,
                         lokasi,
                         user.warnaAvatar,
-                      );
+                      ),
+                    );
+                    if (ok && ctx.mounted) {
                       Navigator.pop(ctx);
                     }
                   },
@@ -145,7 +149,7 @@ class ProfilPage extends StatelessWidget {
                         backgroundColor: Color(user.warnaAvatar),
                         foregroundColor: Colors.white,
                         child: Text(
-                          user.nama[0],
+                          user.nama.isEmpty ? '?' : user.nama[0],
                           style: const TextStyle(fontSize: 30),
                         ),
                       ),
@@ -272,12 +276,13 @@ class ProfilPage extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () async {
                   if (await konfirmasi(
-                    context,
-                    'Keluar dari akun?',
-                    'Data demo tetap ada selama aplikasi belum dimulai ulang.',
-                    aksi: 'Keluar',
-                  )) {
-                    store.logout();
+                        context,
+                        'Keluar dari akun?',
+                        'Sesi saat ini akan ditutup.',
+                        aksi: 'Keluar',
+                      ) &&
+                      context.mounted) {
+                    await jalankanAksi(context, store.logout);
                   }
                 },
                 icon: const Icon(Icons.logout),
@@ -293,7 +298,7 @@ class ProfilPage extends StatelessWidget {
                         aksi: 'Hapus',
                       ) &&
                       context.mounted) {
-                    jalankanAksi(context, store.hapusAkunSendiri);
+                    await jalankanAksi(context, store.hapusAkunSendiri);
                   }
                 },
                 icon: Icons.delete_outline_rounded,

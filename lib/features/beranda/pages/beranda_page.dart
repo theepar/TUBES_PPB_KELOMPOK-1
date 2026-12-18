@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/pengguna.dart';
 import '../../../core/models/talent.dart';
+import '../../../core/data/demo_store.dart';
 import '../../../core/data/talent_data.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../jasa/pages/detail_jasa_page.dart';
@@ -26,8 +27,6 @@ class BerandaPage extends StatefulWidget {
 
 class _BerandaPageState extends State<BerandaPage> {
   String _kebutuhan = 'Semua';
-  final _dilihat = <String>{};
-  String? _terakhirDilihat;
 
   List<Talent> get _rekomendasi {
     const kataKunci = {
@@ -35,22 +34,22 @@ class _BerandaPageState extends State<BerandaPage> {
       'Konten video': 'video',
       'Desain': 'desain',
       'Belajar koding': 'koding',
-      'Menulis': 'penulisan',
+      'Menulis': 'konten',
     };
+    final kata = kataKunci[_kebutuhan]!;
     final hasil = daftarTalent.where((t) {
       if (!t.tampil) return false;
-      final cocok = t.bidang.toLowerCase().contains(kataKunci[_kebutuhan]!);
-      return cocok;
+      if (kata.isEmpty) return true;
+      return t.category.toLowerCase() == kata ||
+          t.bidang.toLowerCase().contains(kata) ||
+          (_kebutuhan == 'Menulis' &&
+              t.bidang.toLowerCase().contains('penulisan'));
     }).toList();
     hasil.sort((a, b) => b.rating.compareTo(a.rating));
     return hasil.take(3).toList();
   }
 
   Future<void> _openDetail(Talent talent) async {
-    setState(() {
-      _terakhirDilihat = talent.id;
-      _dilihat.add(talent.id);
-    });
     await Navigator.push(
       context,
       AppRoute(builder: (_) => DetailJasaPage(talent: talent)),
@@ -60,6 +59,13 @@ class _BerandaPageState extends State<BerandaPage> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: DemoStore.instance,
+      builder: (context, _) => _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     final jam = DateTime.now().hour;
     final waktu = jam < 11
         ? 'pagi'
@@ -69,9 +75,16 @@ class _BerandaPageState extends State<BerandaPage> {
         ? 'sore'
         : 'malam';
     final rekomendasi = _rekomendasi;
+    final riwayat = DemoStore.instance.riwayatDilihat;
     Talent? terakhir;
-    for (final talent in daftarTalent) {
-      if (talent.tampil && talent.id == _terakhirDilihat) terakhir = talent;
+    if (riwayat.isNotEmpty) {
+      final terakhirId = riwayat.first;
+      for (final talent in daftarTalent) {
+        if (talent.tampil && talent.id == terakhirId) {
+          terakhir = talent;
+          break;
+        }
+      }
     }
 
     return SafeArea(
@@ -119,12 +132,15 @@ class _BerandaPageState extends State<BerandaPage> {
           Row(
             children: [
               Expanded(
-                child: _statistik('${daftarTalent.length}', 'Jasa tersedia'),
+                child: _statistik(
+                  '${daftarTalent.where((t) => t.tampil).length}',
+                  'Jasa tersedia',
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _statistik(
-                  '${_dilihat.length}',
+                  '${riwayat.length}',
                   'Kamu lihat di beranda',
                 ),
               ),
@@ -369,7 +385,9 @@ class _BerandaPageState extends State<BerandaPage> {
                       horizontal: 12,
                       vertical: 12,
                     ),
-                    leading: CircleAvatar(child: Text(talent.nama[0])),
+                    leading: CircleAvatar(
+                      child: Text(talent.nama.isEmpty ? '?' : talent.nama[0]),
+                    ),
                     title: Text(
                       talent.nama,
                       style: const TextStyle(fontWeight: FontWeight.w600),

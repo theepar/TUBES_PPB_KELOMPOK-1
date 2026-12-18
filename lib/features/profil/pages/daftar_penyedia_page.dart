@@ -14,6 +14,7 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
   final _form = GlobalKey<FormState>();
   String _keahlian = '', _pengalaman = '';
   late String _lokasi = DemoStore.instance.pengguna?.lokasi ?? '';
+  bool _memuat = false;
   String? _wajib(String? value) =>
       value == null || value.trim().isEmpty ? 'Kolom ini wajib diisi' : null;
   @override
@@ -81,24 +82,38 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
                   ),
                   const SizedBox(height: 28),
                   FilledButton(
-                    onPressed: () {
-                      if (_form.currentState!.validate() &&
-                          jalankanAksi(
-                            context,
-                            () => DemoStore.instance.daftarPenyedia(
-                              _keahlian,
-                              _pengalaman,
-                              _lokasi,
+                    onPressed: _memuat
+                        ? null
+                        : () async {
+                            if (!_form.currentState!.validate()) return;
+                            setState(() => _memuat = true);
+                            final ok = await jalankanAksi(
+                              context,
+                              () => DemoStore.instance.daftarPenyedia(
+                                _keahlian,
+                                _pengalaman,
+                                _lokasi,
+                              ),
+                            );
+                            if (!context.mounted) return;
+                            setState(() => _memuat = false);
+                            if (!ok) return;
+                            Navigator.pop(context);
+                            pesanInfo(
+                              context,
+                              'Pendaftaran berhasil. Sekarang kamu bisa menambahkan jasa.',
+                            );
+                          },
+                    child: _memuat
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
                             ),
-                          )) {
-                        Navigator.pop(context);
-                        pesanInfo(
-                          context,
-                          'Pendaftaran berhasil. Sekarang kamu bisa menambahkan jasa.',
-                        );
-                      }
-                    },
-                    child: const Text('Daftar sebagai penyedia'),
+                          )
+                        : const Text('Daftar sebagai penyedia'),
                   ),
                 ],
               ),
