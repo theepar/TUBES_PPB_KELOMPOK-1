@@ -1,9 +1,25 @@
 part of 'demo_store.dart';
 
 extension DemoStorePesanan on DemoStore {
-  String cekPembayaran(Pesanan order) {
-    if (!isAdmin && order.buyerId != _userId && order.sellerId != _userId) {
+  Future<String> cekPembayaran(Pesanan order) async {
+    if (!isAdmin &&
+        order.buyerId != _pengguna?.id &&
+        order.sellerId != _pengguna?.id) {
       throw StateError('Pesanan bukan milik akun ini');
+    }
+    if (order.buyerId == _pengguna?.id &&
+        order.status == 'menunggu_pembayaran') {
+      try {
+        await _api.post('/payments/orders/${Uri.encodeComponent(order.id)}/sync');
+      } on ApiException catch (e) {
+        if (e.status != 404) rethrow;
+      }
+    }
+    final res = await _api.get('/orders/${Uri.encodeComponent(order.id)}');
+    if (res is Map) {
+      order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
+      await _segarkanProfil();
+      refresh();
     }
     if ([
       'dibayar',
@@ -16,93 +32,147 @@ extension DemoStorePesanan on DemoStore {
     return order.status;
   }
 
-  Pesanan buatOrder(
+  Future<Pesanan> buatOrder(
     Talent talent,
     String paket,
     String catatan,
-    String metode,
-  ) {
-    if (!isPencari || talent.ownerId == _userId) {
+    String metode, {
+    String? buyerName,
+    String? email,
+    String? whatsapp,
+  }) async {
+    if (!isPencari || talent.ownerId == _pengguna?.id) {
       throw StateError('Hanya pencari bisa memesan jasa penyedia lain');
     }
     final current = daftarTalent.where((t) => t.id == talent.id).firstOrNull;
     if (current == null || !current.tampil) {
       throw StateError('Jasa sedang tidak tersedia');
     }
-    final order = Pesanan(
-      id: idBaru('ORDER'),
-      talentId: talent.id,
-      namaJasa: talent.bidang,
-      buyerId: _userId!,
-      sellerId: talent.ownerId,
-      paket: paket,
-      harga: current.hargaPaket(paket),
-      catatan: catatan.trim(),
-      metode: metode,
-    );
+    final chosen = paketDariNama(current, paket);
+    if (chosen == null || chosen.id.isEmpty) {
+      throw StateError('Pilihan layanan tidak tersedia');
+    }
+    final res = await _api.post('/orders', {
+      'serviceId': current.id,
+      'packageId': chosen.id,
+      'brief': catatan.trim(),
+      'paymentMethod': metode.toLowerCase(),
+      if (buyerName != null && buyerName.trim().isNotEmpty)
+        'buyerName': buyerName.trim(),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (whatsapp != null && whatsapp.trim().isNotEmpty)
+        'whatsapp': whatsapp.trim(),
+    });
+    final order = Pesanan.fromJson(Map<String, dynamic>.from(res as Map));
     orders.insert(0, order);
     refresh();
     return order;
   }
 
-  void bayar(Pesanan order) {
-    if (order.buyerId != _userId || order.status != 'menunggu_pembayaran') {
+  Future<Pesanan> bayar(Pesanan order, {bool berhasil = true}) async {
+    if (order.buyerId != _pengguna?.id ||
+        order.status != 'menunggu_pembayaran') {
       throw StateError('Pesanan tidak bisa dibayar');
     }
-    order.status = 'dibayar';
-    order.dibayarPada = DateTime.now();
+    final res = await _api.post(
+      '/orders/${Uri.encodeComponent(order.id)}/payment',
+      {'success': berhasil},
+    );
+    if (res is Map) {
+      order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
+    }
+    await _segarkanProfil();
     refresh();
+    return order;
   }
 
-  void batalkan(Pesanan order) {
-    if (order.buyerId != _userId || order.status != 'menunggu_pembayaran') {
+  Future<void> mulaiMidtrans(Pesanan order) async {
+    if (order.buyerId != _pengguna?.id ||
+        order.status != 'menunggu_pembayaran') {
+      throw StateError('Pesanan tidak bisa dibayar');
+    }
+    final res = await _api.post(
+      '/payments/orders/${Uri.encodeComponent(order.id)}/checkout',
+    );
+    final url = res is Map ? res['redirectUrl'] as String? : null;
+    if (url == null || url.isEmpty) {
+      throw const ApiException('Tautan pembayaran Midtrans tidak tersedia.');
+    }
+    await bukaUrl(url);
+  }
+
+  Future<void> batalkan(Pesanan order) async {
+    if (order.buyerId != _pengguna?.id ||
+        order.status != 'menunggu_pembayaran') {
       throw StateError('Pesanan tidak bisa dibatalkan');
     }
-    order.status = 'dibatalkan';
+    final res = await _api.post(
+      '/orders/${Uri.encodeComponent(order.id)}/cancel',
+    );
+    if (res is Map) {
+      order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
+    }
     refresh();
   }
 
-  void kirimHasil(Pesanan order, String hasil) {
-    if (order.sellerId != _userId || order.status != 'dibayar') {
+  Future<void> kirimHasil(Pesanan order, String hasil) async {
+    if (order.sellerId != _pengguna?.id || order.status != 'dibayar') {
       throw StateError('Pesanan tidak bisa diselesaikan');
     }
-    order.hasil = hasil.trim();
-    order.status = 'dikirim';
+    final res = await _api.post(
+      '/orders/${Uri.encodeComponent(order.id)}/delivery',
+      {'resultUrl': hasil.trim()},
+    );
+    if (res is Map) {
+      order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
+    }
     refresh();
   }
 
-  void keputusanBuyer(Pesanan order, bool diterima, String alasan) {
-    if (order.buyerId != _userId || order.status != 'dikirim') {
+  Future<void> keputusanBuyer(
+    Pesanan order,
+    bool diterima,
+    String alasan,
+  ) async {
+    if (order.buyerId != _pengguna?.id || order.status != 'dikirim') {
       throw StateError('Pesanan belum selesai dikerjakan');
     }
-    if (!diterima && alasan.trim().isEmpty) {
-      throw StateError('Alasan komplain wajib diisi');
+    if (!diterima && alasan.trim().length < 3) {
+      throw StateError('Alasan komplain minimal 3 karakter');
     }
-    order.keputusan = diterima ? 'diterima' : 'komplain';
-    order.alasan = alasan.trim();
-    order.status = 'menunggu_admin';
+    final res = await _api.post(
+      '/orders/${Uri.encodeComponent(order.id)}/decision',
+      {
+        'accepted': diterima,
+        if (!diterima) 'complaint': alasan.trim(),
+      },
+    );
+    if (res is Map) {
+      order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
+    }
     refresh();
   }
 
-  void hapusOrder(Pesanan order) {
-    if (order.buyerId != _userId || !order.sudahAkhir) {
+  Future<void> hapusOrder(Pesanan order) async {
+    if (order.buyerId != _pengguna?.id || !order.sudahAkhir) {
       throw StateError('Pesanan belum boleh dihapus');
     }
+    await _api.delete('/orders/${Uri.encodeComponent(order.id)}/history');
     order.disembunyikanBuyer = true;
     refresh();
   }
 
-  void putuskanOrder(Pesanan order, bool approve) {
+  Future<void> putuskanOrder(Pesanan order, bool approve) async {
     if (!isAdmin || order.status != 'menunggu_admin') {
       throw StateError('Hanya admin bisa memutuskan pesanan ini');
     }
-    final id = approve ? order.sellerId : order.buyerId;
-    final i = users.indexWhere((u) => u.id == id);
-    if (i < 0) throw StateError('Akun tidak ditemukan');
-    users[i] = users[i].copyWith(
-      saldo: users[i].saldo + (approve ? order.harga : order.total),
+    final res = await _api.post(
+      '/admin/orders/${Uri.encodeComponent(order.id)}/review',
+      {'approve': approve},
     );
-    order.status = approve ? 'selesai' : 'direfund';
-    refresh();
+    if (res is Map) {
+      order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
+    }
+    await muat();
   }
 }
