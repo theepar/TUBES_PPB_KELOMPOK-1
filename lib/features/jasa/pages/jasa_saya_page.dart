@@ -9,9 +9,17 @@ import '../../../core/widgets/danger_button.dart';
 import '../../../core/widgets/demo_ui.dart';
 import 'tambah_jasa_page.dart';
 
-class JasaSayaPage extends StatelessWidget {
+class JasaSayaPage extends StatefulWidget {
   const JasaSayaPage({super.key});
+  @override
+  State<JasaSayaPage> createState() => _JasaSayaPageState();
+}
+
+class _JasaSayaPageState extends State<JasaSayaPage> {
+  String? _menghapusId;
+
   Future<void> _hapus(BuildContext context, Talent talent) async {
+    if (_menghapusId != null) return;
     if (await konfirmasi(
           context,
           'Hapus jasa?',
@@ -19,10 +27,14 @@ class JasaSayaPage extends StatelessWidget {
           aksi: 'Hapus',
         ) &&
         context.mounted) {
+      setState(() => _menghapusId = talent.id);
       await jalankanAksi(
         context,
         () => DemoStore.instance.hapusTalent(talent),
       );
+      if (mounted) {
+        setState(() => _menghapusId = null);
+      }
     }
   }
 
@@ -149,13 +161,15 @@ class JasaSayaPage extends StatelessWidget {
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  AppRoute(
-                                    builder: (_) =>
-                                        TambahJasaPage(talent: talent),
-                                  ),
-                                ),
+                                onPressed: _menghapusId == talent.id
+                                    ? null
+                                    : () => Navigator.push(
+                                          context,
+                                          AppRoute(
+                                            builder: (_) =>
+                                                TambahJasaPage(talent: talent),
+                                          ),
+                                        ),
                                 icon: const Icon(Icons.edit_outlined),
                                 label: const Text('Edit'),
                               ),
@@ -163,7 +177,9 @@ class JasaSayaPage extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: DangerButton(
-                                onPressed: () => _hapus(context, talent),
+                                onPressed: _menghapusId != null
+                                    ? null
+                                    : () => _hapus(context, talent),
                                 icon: Icons.delete_outline_rounded,
                                 label: 'Hapus',
                               ),

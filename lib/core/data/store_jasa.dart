@@ -5,6 +5,9 @@ extension DemoStoreJasa on DemoStore {
     if (!isPenyedia || talent.ownerId != _pengguna?.id) {
       throw StateError('Hanya penyedia pemilik jasa yang bisa menyimpan');
     }
+    if (talent.bidang.trim().isEmpty || talent.deskripsi.trim().isEmpty) {
+      throw StateError('Nama jasa dan deskripsi wajib diisi');
+    }
     if (talent.paketLayanan.isEmpty ||
         talent.paketLayanan.any((p) => p.nama.trim().isEmpty || p.harga <= 0)) {
       throw StateError(
@@ -16,6 +19,13 @@ extension DemoStoreJasa on DemoStore {
         .toSet();
     if (names.length != talent.paketLayanan.length) {
       throw StateError('Nama pilihan layanan tidak boleh sama');
+    }
+    if (!baru && talent.id.isNotEmpty) {
+      final existingIndex = daftarTalent.indexWhere((t) => t.id == talent.id);
+      if (existingIndex >= 0 &&
+          daftarTalent[existingIndex].ownerId != _pengguna?.id) {
+        throw StateError('Jasa bukan milik Anda');
+      }
     }
     final body = <String, dynamic>{
       'title': talent.bidang.trim(),
@@ -40,7 +50,17 @@ extension DemoStoreJasa on DemoStore {
             '/services/${Uri.encodeComponent(talent.id)}',
             body,
           );
-    final saved = Talent.fromJson(Map<String, dynamic>.from(res as Map));
+    final resMap = Map<String, dynamic>.from(res as Map);
+    final parsed = Talent.fromJson(resMap);
+    final ownerMap = resMap['owner'];
+    final hasOwnerName =
+        ownerMap is Map && '${ownerMap['name'] ?? ''}'.trim().isNotEmpty;
+    final saved = parsed.copyWith(
+      nama: hasOwnerName ? parsed.nama : (_pengguna?.nama ?? talent.nama),
+      lokasi: parsed.lokasi.isNotEmpty
+          ? parsed.lokasi
+          : (_pengguna?.lokasi ?? talent.lokasi),
+    );
     final i = daftarTalent.indexWhere((t) => t.id == saved.id);
     if (i < 0) {
       daftarTalent.add(saved);
@@ -54,6 +74,9 @@ extension DemoStoreJasa on DemoStore {
   Future<void> hapusTalent(Talent talent) async {
     if (!isPenyedia || talent.ownerId != _pengguna?.id) {
       throw StateError('Hanya pemilik jasa yang bisa menghapus');
+    }
+    if (talent.id.isEmpty) {
+      throw StateError('ID jasa tidak valid');
     }
     await _api.delete('/services/${Uri.encodeComponent(talent.id)}');
     daftarTalent.removeWhere((t) => t.id == talent.id);

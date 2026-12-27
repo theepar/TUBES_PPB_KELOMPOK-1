@@ -30,17 +30,32 @@ class _PaketInput {
 }
 
 class _TambahJasaPageState extends State<TambahJasaPage> {
+  static const _kategoriDiizinkan = [
+    'desain',
+    'koding',
+    'video',
+    'konten',
+    'foto',
+  ];
+
+  static String _normalisasiKategori(String? value) {
+    final normalized = (value ?? '').trim().toLowerCase();
+    return _kategoriDiizinkan.contains(normalized) ? normalized : 'desain';
+  }
+
   final _formKey = GlobalKey<FormState>();
   late final _bidang = TextEditingController(text: widget.talent?.bidang);
   late final _deskripsi = TextEditingController(text: widget.talent?.deskripsi);
   late final _portfolio = TextEditingController(
     text: widget.talent?.portfolioUrl,
   );
-  late final List<_PaketInput> _paket = widget.talent == null
+  late final List<_PaketInput> _paket =
+      widget.talent == null || widget.talent!.paketLayanan.isEmpty
       ? [_PaketInput()]
       : widget.talent!.paketLayanan.map((p) => _PaketInput(paket: p)).toList();
+  final List<_PaketInput> _paketDihapus = [];
   bool get _edit => widget.talent != null;
-  late String _kategori = widget.talent?.category ?? 'desain';
+  late String _kategori = _normalisasiKategori(widget.talent?.category);
   bool _memuat = false;
 
   @override
@@ -49,6 +64,9 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
     _deskripsi.dispose();
     _portfolio.dispose();
     for (final input in _paket) {
+      input.dispose();
+    }
+    for (final input in _paketDihapus) {
       input.dispose();
     }
     super.dispose();
@@ -60,6 +78,11 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
   Future<void> _simpan() async {
     if (_memuat || !_formKey.currentState!.validate()) return;
     final store = DemoStore.instance;
+    final pengguna = store.pengguna;
+    if (!store.isPenyedia || pengguna == null) {
+      pesanInfo(context, 'Sesi berakhir. Silakan login kembali.');
+      return;
+    }
     final link = _portfolio.text.trim();
     final pilihan = List<PaketJasa>.unmodifiable(
       _paket.map(
@@ -74,7 +97,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
     final talent = _edit
         ? widget.talent!.copyWith(
             bidang: _bidang.text.trim(),
-            lokasi: store.pengguna!.lokasi,
+            lokasi: pengguna.lokasi,
             deskripsi: _deskripsi.text.trim(),
             paketLayanan: pilihan,
             category: _kategori,
@@ -83,10 +106,10 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
           )
         : Talent(
             id: '',
-            ownerId: store.pengguna!.id,
-            nama: store.pengguna!.nama,
+            ownerId: pengguna.id,
+            nama: pengguna.nama,
             bidang: _bidang.text.trim(),
-            lokasi: store.pengguna!.lokasi,
+            lokasi: pengguna.lokasi,
             paketLayanan: pilihan,
             rating: 0,
             jumlahUlasan: 0,
@@ -240,6 +263,9 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                         validator: (value) {
                           final text = (value ?? '').trim();
                           if (text.isEmpty) return null;
+                          if (RegExp(r'\s').hasMatch(text)) {
+                            return 'Isi alamat http:// atau https:// yang valid';
+                          }
                           final uri = Uri.tryParse(text);
                           return uri == null ||
                                   !['http', 'https'].contains(uri.scheme) ||
@@ -297,14 +323,14 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                                     ),
                                     IconButton(
                                       tooltip: 'Hapus pilihan ${i + 1}',
-                                      onPressed: _paket.length == 1
+                                      onPressed: _memuat || _paket.length == 1
                                           ? null
                                           : () {
                                               final input = _paket[i];
                                               setState(
                                                 () => _paket.remove(input),
                                               );
-                                              input.dispose();
+                                              _paketDihapus.add(input);
                                             },
                                       icon: const Icon(
                                         Icons.delete_outline_rounded,
@@ -362,8 +388,9 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           ),
                         ),
                       OutlinedButton.icon(
-                        onPressed: () =>
-                            setState(() => _paket.add(_PaketInput())),
+                        onPressed: _memuat
+                            ? null
+                            : () => setState(() => _paket.add(_PaketInput())),
                         icon: const Icon(Icons.add),
                         label: const Text('Tambah pilihan layanan'),
                       ),

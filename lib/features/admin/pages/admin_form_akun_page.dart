@@ -97,7 +97,7 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
                     enabled: !_edit,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(labelText: 'Email'),
-                    validator: Validators.email,
+                    validator: _edit ? null : Validators.email,
                   ),
                   const SizedBox(height: 20),
                   TextFormField(
