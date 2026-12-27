@@ -12,7 +12,7 @@ extension DemoStoreAkun on DemoStore {
     if (keahlian.trim().isEmpty ||
         pengalaman.trim().isEmpty ||
         lokasi.trim().isEmpty) {
-      throw StateError('Lengkapi data keahlian dan lokasi');
+      throw StateError('Lengkapi data keahlian, pengalaman, dan lokasi');
     }
     final res = await _api.post('/users/me/provider', {
       'skills': keahlian.trim(),
@@ -33,8 +33,21 @@ extension DemoStoreAkun on DemoStore {
     String? role,
     String? status,
   }) async {
-    if (!isAdmin || user.id == _pengguna?.id || user.role == 'admin') {
+    if (!isAdmin ||
+        user.id.isEmpty ||
+        user.id == _pengguna?.id ||
+        user.role == 'admin') {
       throw StateError('Akun ini tidak bisa diubah');
+    }
+    if (role != null && !['pencari', 'penyedia'].contains(role)) {
+      throw StateError('Role tidak valid');
+    }
+    if (status != null && !['aktif', 'diblokir'].contains(status)) {
+      throw StateError('Status tidak valid');
+    }
+    if ((nama != null && nama.trim().isEmpty) ||
+        (lokasi != null && lokasi.trim().isEmpty)) {
+      throw StateError('Nama dan lokasi wajib diisi');
     }
     final body = <String, dynamic>{
       if (nama != null) 'name': nama.trim(),
@@ -42,6 +55,7 @@ extension DemoStoreAkun on DemoStore {
       'role': ?role,
       'status': ?status,
     };
+    if (body.isEmpty) return;
     await _api.patch('/admin/users/${Uri.encodeComponent(user.id)}', body);
     await muat();
   }
@@ -54,9 +68,20 @@ extension DemoStoreAkun on DemoStore {
     String role,
   ) async {
     if (!isAdmin) throw StateError('Hanya admin dapat menambah akun');
+    final emailBersih = email.trim().toLowerCase();
+    if (nama.trim().isEmpty || lokasi.trim().isEmpty) {
+      throw StateError('Nama dan lokasi wajib diisi');
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailBersih)) {
+      throw StateError('Isi email yang valid');
+    }
+    if (password.length < 6) throw StateError('Password minimal 6 karakter');
+    if (!['pencari', 'penyedia'].contains(role)) {
+      throw StateError('Role tidak valid');
+    }
     await _api.post('/admin/users', {
       'name': nama.trim(),
-      'email': email.trim().toLowerCase(),
+      'email': emailBersih,
       'password': password,
       'location': lokasi.trim(),
       'role': role,
@@ -67,7 +92,10 @@ extension DemoStoreAkun on DemoStore {
   }
 
   Future<void> hapusAkun(Pengguna user) async {
-    if (!isAdmin || user.id == _pengguna?.id || user.role == 'admin') {
+    if (!isAdmin ||
+        user.id.isEmpty ||
+        user.id == _pengguna?.id ||
+        user.role == 'admin') {
       throw StateError('Akun ini tidak bisa dihapus');
     }
     await _api.delete('/admin/users/${Uri.encodeComponent(user.id)}');

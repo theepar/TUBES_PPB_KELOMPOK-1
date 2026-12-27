@@ -18,7 +18,16 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
   String? _wajib(String? value) =>
       value == null || value.trim().isEmpty ? 'Kolom ini wajib diisi' : null;
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    if (!DemoStore.instance.isPencari) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Daftar menjadi penyedia')),
+        body: const Center(
+          child: Text('Pendaftaran penyedia hanya untuk akun pencari'),
+        ),
+      );
+    }
+    return Scaffold(
     appBar: AppBar(title: const Text('Daftar menjadi penyedia')),
     body: ListView(
       padding: const EdgeInsets.all(20),
@@ -95,7 +104,7 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
                                 _lokasi,
                               ),
                             );
-                            if (!context.mounted) return;
+                            if (!mounted) return;
                             setState(() => _memuat = false);
                             if (!ok) return;
                             Navigator.pop(context);
@@ -122,5 +131,6 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
         ),
       ],
     ),
-  );
+    );
+  }
 }

@@ -17,143 +17,166 @@ class AdminAkunPage extends StatefulWidget {
 class _AdminAkunPageState extends State<AdminAkunPage> {
   String _cari = '';
   Future<void> _detail(Pengguna user) async {
+    var sibuk = false;
     await showModalBottomSheet<void>(
       sheetAnimationStyle: AnimationStyle.noAnimation,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => ListenableBuilder(
-        listenable: DemoStore.instance,
-        builder: (context, _) {
-          final store = DemoStore.instance;
-          final current = store.users.where((u) => u.id == user.id).firstOrNull;
-          if (current == null) return const SizedBox.shrink();
-          final bisaUbah =
-              current.id != store.pengguna?.id && current.role != 'admin';
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              28,
-              28,
-              28,
-              MediaQuery.viewInsetsOf(context).bottom +
-                  MediaQuery.paddingOf(context).bottom +
-                  32,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    current.nama,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => ListenableBuilder(
+          listenable: DemoStore.instance,
+          builder: (context, _) {
+            final store = DemoStore.instance;
+            final current = store.users.where((u) => u.id == user.id).firstOrNull;
+            if (current == null) return const SizedBox.shrink();
+            final bisaUbah =
+                current.id != store.pengguna?.id && current.role != 'admin';
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                28,
+                28,
+                28,
+                MediaQuery.viewInsetsOf(context).bottom +
+                    MediaQuery.paddingOf(context).bottom +
+                    32,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      current.nama,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(current.email),
-                  const SizedBox(height: 8),
-                  Text(current.lokasi),
-                  const SizedBox(height: 8),
-                  Text('Role: ${current.role} | ${current.status}'),
-                  const SizedBox(height: 8),
-                  Text('Saldo demo: Rp ${current.saldo}'),
-                  const SizedBox(height: 32),
-                  if (bisaUbah) ...[
-                    FilledButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        AppRoute(
-                          builder: (_) => AdminFormAkunPage(akun: current),
+                    const SizedBox(height: 12),
+                    Text(current.email),
+                    const SizedBox(height: 8),
+                    Text(current.lokasi),
+                    const SizedBox(height: 8),
+                    Text('Role: ${current.role} | ${current.status}'),
+                    const SizedBox(height: 8),
+                    Text('Saldo demo: Rp ${current.saldo}'),
+                    const SizedBox(height: 32),
+                    if (bisaUbah) ...[
+                      FilledButton(
+                        onPressed: sibuk
+                            ? null
+                            : () => Navigator.push(
+                                  context,
+                                  AppRoute(
+                                    builder: (_) =>
+                                        AdminFormAkunPage(akun: current),
+                                  ),
+                                ),
+                        child: const Text('Edit data akun'),
+                      ),
+                      const SizedBox(height: 20),
+                      OutlinedButton(
+                        onPressed: sibuk
+                            ? null
+                            : () async {
+                                final blokir = current.status == 'aktif';
+                                if (blokir &&
+                                    !await konfirmasi(
+                                      context,
+                                      'Blokir akun?',
+                                      'Akun ini tidak akan bisa login selama diblokir.',
+                                    )) {
+                                  return;
+                                }
+                                if (!context.mounted) return;
+                                setSheetState(() => sibuk = true);
+                                await jalankanAksi(
+                                  context,
+                                  () => store.ubahAkun(
+                                    current,
+                                    status: blokir ? 'diblokir' : 'aktif',
+                                  ),
+                                );
+                                if (sheetCtx.mounted) {
+                                  setSheetState(() => sibuk = false);
+                                }
+                              },
+                        child: Text(
+                          current.status == 'aktif'
+                              ? 'Blokir akun'
+                              : 'Aktifkan akun',
                         ),
                       ),
-                      child: const Text('Edit data akun'),
-                    ),
-                    const SizedBox(height: 20),
-                    OutlinedButton(
-                      onPressed: () async {
-                        final blokir = current.status == 'aktif';
-                        if (blokir &&
-                            !await konfirmasi(
-                              context,
-                              'Blokir akun?',
-                              'Akun ini tidak akan bisa login selama diblokir.',
-                            )) {
-                          return;
-                        }
-                        if (context.mounted) {
-                          await jalankanAksi(
-                            context,
-                            () => store.ubahAkun(
-                              current,
-                              status: blokir ? 'diblokir' : 'aktif',
-                            ),
-                          );
-                        }
-                      },
-                      child: Text(
-                        current.status == 'aktif'
-                            ? 'Blokir akun'
-                            : 'Aktifkan akun',
+                      const SizedBox(height: 20),
+                      OutlinedButton(
+                        onPressed: sibuk
+                            ? null
+                            : () async {
+                                final role = current.role == 'pencari'
+                                    ? 'penyedia'
+                                    : 'pencari';
+                                if (await konfirmasi(
+                                      context,
+                                      'Ubah role?',
+                                      'Ubah role akun menjadi $role?',
+                                    ) &&
+                                    context.mounted) {
+                                  setSheetState(() => sibuk = true);
+                                  await jalankanAksi(
+                                    context,
+                                    () => store.ubahAkun(current, role: role),
+                                  );
+                                  if (sheetCtx.mounted) {
+                                    setSheetState(() => sibuk = false);
+                                  }
+                                }
+                              },
+                        child: Text(
+                          'Ubah ke ${current.role == 'pencari' ? 'penyedia' : 'pencari'}',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    OutlinedButton(
-                      onPressed: () async {
-                        final role = current.role == 'pencari'
-                            ? 'penyedia'
-                            : 'pencari';
-                        if (await konfirmasi(
-                              context,
-                              'Ubah role?',
-                              'Ubah role akun menjadi $role?',
-                            ) &&
-                            context.mounted) {
-                          await jalankanAksi(
-                            context,
-                            () => store.ubahAkun(current, role: role),
-                          );
-                        }
-                      },
-                      child: Text(
-                        'Ubah ke ${current.role == 'pencari' ? 'penyedia' : 'pencari'}',
+                      const SizedBox(height: 20),
+                      DangerButton(
+                        onPressed: sibuk
+                            ? null
+                            : () async {
+                                if (await konfirmasi(
+                                      context,
+                                      'Hapus akun?',
+                                      'Akun, jasa, ulasan, dan favoritnya akan dihapus. Riwayat pesanan tetap tersimpan.',
+                                      aksi: 'Hapus',
+                                    ) &&
+                                    context.mounted) {
+                                  setSheetState(() => sibuk = true);
+                                  final berhasil = await jalankanAksi(
+                                    context,
+                                    () => store.hapusAkun(current),
+                                  );
+                                  if (sheetCtx.mounted) {
+                                    setSheetState(() => sibuk = false);
+                                  }
+                                  if (berhasil && context.mounted) {
+                                    Navigator.pop(context);
+                                  }
+                                }
+                              },
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Hapus akun',
                       ),
-                    ),
+                    ] else
+                      const Text('Akun admin tidak dapat diubah.'),
                     const SizedBox(height: 20),
-                    DangerButton(
-                      onPressed: () async {
-                        if (await konfirmasi(
-                              context,
-                              'Hapus akun?',
-                              'Akun, jasa, ulasan, dan favoritnya akan dihapus. Riwayat pesanan tetap tersimpan.',
-                              aksi: 'Hapus',
-                            ) &&
-                            context.mounted) {
-                          final berhasil = await jalankanAksi(
-                            context,
-                            () => store.hapusAkun(current),
-                          );
-                          if (berhasil && context.mounted) {
-                            Navigator.pop(context);
-                          }
-                        }
-                      },
-                      icon: Icons.delete_outline_rounded,
-                      label: 'Hapus akun',
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Tutup'),
                     ),
-                  ] else
-                    const Text('Akun admin tidak dapat diubah.'),
-                  const SizedBox(height: 20),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Tutup'),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -169,8 +192,13 @@ class _AdminAkunPageState extends State<AdminAkunPage> {
           if (!store.isAdmin) {
             return const Center(child: Text('Halaman khusus admin'));
           }
+          final kataKunci = _cari.trim().toLowerCase();
           final users = store.users
-              .where((u) => u.nama.toLowerCase().contains(_cari.toLowerCase()))
+              .where(
+                (u) =>
+                    u.nama.toLowerCase().contains(kataKunci) ||
+                    u.email.toLowerCase().contains(kataKunci),
+              )
               .toList();
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -206,7 +234,13 @@ class _AdminAkunPageState extends State<AdminAkunPage> {
                     leading: CircleAvatar(
                       backgroundColor: Color(user.warnaAvatar),
                       foregroundColor: Colors.white,
-                      child: Text(user.nama[0]),
+                      child: Text(
+                        user.nama.trim().isEmpty
+                            ? '?'
+                            : String.fromCharCode(
+                                user.nama.trim().runes.first,
+                              ).toUpperCase(),
+                      ),
                     ),
                     title: Text(user.nama),
                     subtitle: Text(

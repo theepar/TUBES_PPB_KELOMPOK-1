@@ -36,11 +36,16 @@ class Talent {
   });
 
   factory Talent.fromJson(Map<String, dynamic> json) {
-    final owner = json['owner'] as Map<String, dynamic>?;
+    final owner = json['owner'] is Map
+        ? Map<String, dynamic>.from(json['owner'] as Map)
+        : null;
+    final rawNama = '${owner?['name'] ?? ''}'.trim();
+    final rawPortfolio = (json['portfolioUrl'] as String?)?.trim();
+    final rawCategory = '${json['category'] ?? ''}'.trim();
     return Talent(
       id: '${json['id'] ?? ''}',
       ownerId: '${json['ownerId'] ?? owner?['id'] ?? ''}',
-      nama: '${owner?['name'] ?? 'Penyedia'}',
+      nama: rawNama.isEmpty ? 'Penyedia' : rawNama,
       bidang: '${json['title'] ?? ''}',
       lokasi: '${json['location'] ?? owner?['location'] ?? ''}',
       tampil: (json['available'] as bool?) ?? !((json['hidden'] as bool?) ?? false),
@@ -51,9 +56,10 @@ class Talent {
       jumlahUlasan: (json['reviewCount'] as num?)?.toInt() ?? 0,
       jumlahOrder: (json['purchaseCount'] as num?)?.toInt() ?? 0,
       deskripsi: '${json['description'] ?? ''}',
-      portfolioUrl: (json['portfolioUrl'] as String?)?.trim(),
+      portfolioUrl:
+          (rawPortfolio == null || rawPortfolio.isEmpty) ? null : rawPortfolio,
       image: '${json['image'] ?? ''}',
-      category: '${json['category'] ?? 'desain'}',
+      category: rawCategory.isEmpty ? 'desain' : rawCategory,
       days: (json['days'] as num?)?.toInt() ?? 3,
     );
   }
