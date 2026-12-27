@@ -13,6 +13,9 @@ class Talent {
   final int jumlahOrder;
   final String deskripsi;
   final String? portfolioUrl;
+  final String image;
+  final String category;
+  final int days;
 
   const Talent({
     required this.id,
@@ -27,7 +30,33 @@ class Talent {
     required this.jumlahOrder,
     required this.deskripsi,
     this.portfolioUrl,
+    this.image = '',
+    this.category = 'desain',
+    this.days = 3,
   });
+
+  factory Talent.fromJson(Map<String, dynamic> json) {
+    final owner = json['owner'] as Map<String, dynamic>?;
+    return Talent(
+      id: '${json['id'] ?? ''}',
+      ownerId: '${json['ownerId'] ?? owner?['id'] ?? ''}',
+      nama: '${owner?['name'] ?? 'Penyedia'}',
+      bidang: '${json['title'] ?? ''}',
+      lokasi: '${json['location'] ?? owner?['location'] ?? ''}',
+      tampil: (json['available'] as bool?) ?? !((json['hidden'] as bool?) ?? false),
+      paketLayanan: ((json['packages'] as List?) ?? const [])
+          .map((p) => PaketJasa.fromJson(Map<String, dynamic>.from(p as Map)))
+          .toList(),
+      rating: (json['rating'] as num?)?.toDouble() ?? 0,
+      jumlahUlasan: (json['reviewCount'] as num?)?.toInt() ?? 0,
+      jumlahOrder: (json['purchaseCount'] as num?)?.toInt() ?? 0,
+      deskripsi: '${json['description'] ?? ''}',
+      portfolioUrl: (json['portfolioUrl'] as String?)?.trim(),
+      image: '${json['image'] ?? ''}',
+      category: '${json['category'] ?? 'desain'}',
+      days: (json['days'] as num?)?.toInt() ?? 3,
+    );
+  }
 
   int get hargaMulai {
     if (paketLayanan.isEmpty) return 0;
@@ -52,13 +81,20 @@ class Talent {
     String? nama,
     double? rating,
     int? jumlahUlasan,
+    int? jumlahOrder,
     List<PaketJasa>? paketLayanan,
     String? deskripsi,
     String? portfolioUrl,
     bool hapusPortfolio = false,
+    String? image,
+    String? category,
+    int? days,
   }) {
     return Talent(
       id: id,
+      image: image ?? this.image,
+      category: category ?? this.category,
+      days: days ?? this.days,
       ownerId: ownerId,
       nama: nama ?? this.nama,
       bidang: bidang ?? this.bidang,
@@ -67,7 +103,7 @@ class Talent {
       paketLayanan: paketLayanan ?? this.paketLayanan,
       rating: rating ?? this.rating,
       jumlahUlasan: jumlahUlasan ?? this.jumlahUlasan,
-      jumlahOrder: jumlahOrder,
+      jumlahOrder: jumlahOrder ?? this.jumlahOrder,
       deskripsi: deskripsi ?? this.deskripsi,
       portfolioUrl: hapusPortfolio ? null : portfolioUrl ?? this.portfolioUrl,
     );

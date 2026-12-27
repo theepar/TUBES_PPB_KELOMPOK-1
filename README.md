@@ -30,36 +30,95 @@ Aplikasi ini dikembangkan menggunakan **Flutter** dan **Dart** dengan antarmuka 
 - **Framework:** Flutter (Channel stable)
 - **Language:** Dart (SDK ^3.13.2)
 - **UI & Design System:** Material Design 3 (`ThemeData` ColorScheme from seed)
+- **Networking:** `http: ^1.2.2` terhubung ke REST API [SewaSkill Backend](https://github.com/fadhilr2/TUBES_PENGWEB_KELOMPOK_1)
 - **Linter & Code Style:** `flutter_lints: ^6.0.0`
 - **Target Platform:** Android & iOS
 
 ---
 
+## Koneksi API Backend
+
+Aplikasi terhubung langsung ke REST API SewaSkill dari repository [`TUBES_PENGWEB_KELOMPOK_1`](https://github.com/fadhilr2/TUBES_PENGWEB_KELOMPOK_1) melalui [api_client.dart](lib/core/network/api_client.dart):
+
+- **Default Base URL:** `https://sewaskill-kelompok-1.vercel.app/api/v1`
+- **Autentikasi Mobile (Bearer + CSRF awal):** Sebelum login/register, klien mengambil token CSRF (`GET /auth/csrf`) beserta cookie sesi `sewaskill.sid`, lalu mengirim `X-Auth-Mode: bearer` pada `POST /auth/login` atau `POST /auth/register`. Request terautentikasi berikutnya memakai header `Authorization: Bearer <token>`.
+- **Override ke Server Lokal (opsional):** Gunakan `--dart-define=API_BASE_URL=...`, misalnya:
+
+```powershell
+# Android Emulator ke backend lokal port 3001
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api/v1
+
+# Desktop / Chrome ke backend lokal port 3001
+flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1
+```
+
+### Jalankan dan ambil screenshot
+
+```powershell
+flutter run --no-pub -d chrome
+```
+
+Jika dependency belum tersedia, jalankan `flutter pub get` terlebih dahulu. Pada Windows, pesan "Building with plugins requires symlink support" berarti Developer Mode Windows perlu diaktifkan. Opsi `--no-pub` dapat dipakai setelah dependency berhasil diunduh.
+
+Screenshot hasil pemeriksaan tersedia di `artifacts/screenshots/`. Folder ini tidak masuk Git. Untuk mengambil ulang lewat browser Brave khusus yang berjalan pada CDP `127.0.0.1:9222`, sajikan hasil build lalu jalankan script screenshot:
+
+```powershell
+flutter build web --no-pub
+python -m http.server 5178 --bind 127.0.0.1 --directory build/web
+```
+
+Di terminal lain:
+
+```powershell
+node scripts/capture-mobile.cjs
+```
+
+Script menunggu render Flutter sebelum mengambil screenshot viewport 390 x 844. Script menggunakan WebSocket bawaan Node.js 22+ dan tidak membutuhkan paket browser tambahan. Server screenshot hanya menyajikan build statis.
+
 ## Halaman dan Fitur
 
-1. **Beranda (`lib/pages/beranda_page.dart`)**
-   - Banner pengenalan platform SewaSkill
-   - Navigasi cepat: *Cari Talent* dan *Daftarkan Jasa*
-   - Seksi kategori jasa populer (Edit Video, Desain Thumbnail, Tutor Koding, Penulisan Konten)
-   - Seksi keunggulan layanan dan testimoni pengguna
+Seluruh fitur sudah tersinkronisasi dengan API backend SewaSkill (PostgreSQL + Prisma). Pembayaran mendukung simulasi saldo demo serta checkout **Midtrans Sandbox** yang dibuka melalui browser eksternal (`url_launcher`).
 
-2. **Katalog Jasa (`lib/pages/katalog_page.dart`)**
-   - Penjelajahan daftar talent freelance
-   - Pencarian dan filter kategori keahlian
+| Halaman | Fitur |
+|---|---|
+| Login/Register | Validasi form, akun baru selalu pencari, tiga pilihan akun demo, autentikasi JWT Bearer |
+| Beranda | Sapaan, statistik, rekomendasi kota, rekomendasi sesuai kebutuhan/kategori, jasa terakhir dilihat (`/users/me/recent`). Akun penyedia juga melihat statistik usahanya (`/dashboard/provider`) |
+| Katalog | Pencarian nama jasa, talent, dan lokasi; favorit (`/users/me/favorites`), edit/hapus jasa milik penyedia sendiri |
+| Detail Jasa | Paket layanan, portfolio, komentar dan bintang, tambah/edit/hapus ulasan milik sendiri (`/services/:id/reviews`, `/reviews/:id`) |
+| Tambah/Edit Jasa | Nama jasa, kategori, lokasi profil, deskripsi, link portfolio, serta paket & harga (`POST/PATCH /services`) |
+| Order | Data pemesan, brief, pilihan paket/metode (`bca`, `gopay`, `dana`), biaya layanan 5% (`POST /orders`) |
+| Pembayaran | Simulasi pembayaran saldo demo berhasil/gagal (`POST /orders/:id/payment`), checkout Midtrans Sandbox (`POST /payments/orders/:id/checkout`), dan cek status/sync (`POST /payments/orders/:id/sync`) |
+| Riwayat Order | Filter status, bayar ulang, batal, kirim hasil kerja, diterima/komplain, sembunyikan riwayat akhir (`/orders/:id/*`) |
+| Favorit | Daftar favorit dari API, hapus favorit dengan konfirmasi |
+| Profil | Edit nama/lokasi (`PATCH /users/me`), saldo, daftar menjadi penyedia, logout (`POST /auth/logout`), hapus akun |
+| Daftar Penyedia | Pencari mengisi keahlian, pengalaman, dan lokasi (`POST /users/me/provider`) untuk mulai menawarkan jasa |
+| Manajemen Pembelian | Detail order, approve ke saldo penyedia, reject/refund ke saldo pembeli (`POST /admin/orders/:id/review`) |
+| Manajemen Akun | Cari akun, tambah akun baru, edit nama/lokasi, blokir/aktifkan, ubah role, hapus akun (`/admin/users`); akun admin dilindungi |
+| Hapus Akun Sendiri | Pencari/penyedia menghapus akunnya dari Profil (`DELETE /users/me` dengan konfirmasi `HAPUS`); ditolak jika masih ada pesanan aktif |
 
-3. **Detail Jasa (`lib/pages/detail_jasa_page.dart`)**
-   - Profil lengkap talent, bidang keahlian, rating, dan jumlah ulasan
-   - Rincian opsi paket jasa (Basic, Standard, Premium)
+`main.dart` menjalankan `SewaSkillApp` dari `app/app.dart`. `SewaSkillApp` membuka login atau `MainPage` sesuai sesi. `MainPage` memegang navbar dan tab. Beranda merupakan salah satu tab, bukan pengatur seluruh aplikasi.
 
-4. **Tambah Jasa (`lib/pages/tambah_jasa_page.dart`)**
-   - Formulir registrasi dan penawaran jasa baru bagi freelancer
+Akun pencari dan penyedia memiliki lima tab: Beranda, Katalog, Riwayat, Favorit, Profil. Akun admin langsung masuk Panel Admin dengan tab Ringkasan, Akun, Postingan, dan Keamanan. Akun admin tidak memiliki beranda pelanggan, katalog, favorit, atau mode akun biasa. Peninjauan pesanan tersedia lewat **Tinjau pesanan** di Ringkasan admin.
 
-5. **Pemesanan / Order (`lib/pages/order_page.dart`)**
-   - Pemilihan tingkatan paket jasa (Basic, Standard, Premium)
-   - Kalkulasi otomatis rincian biaya (harga paket + biaya layanan 5% + total biaya)
-   - Formulir kelengkapan identitas pemesan (nama, email, nomor telepon, catatan pesanan)
-   - Pilihan metode pembayaran (Transfer Bank & E-Wallet: BCA, Mandiri, BRI, GoPay, OVO, DANA)
-   - Validasi input form di sisi klien serta notifikasi konfirmasi pemesanan
+### Akun demo
+
+| Tombol Demo | Email | Password |
+|---|---|---|
+| Demo Pembeli (`pencari`) | `dinda@example.com` | `demo123` |
+| Demo Penjual (`penyedia`) | `rizky@example.com` | `demo123` |
+| Demo Admin (`admin`) | `admin@example.com` | `demo123` |
+
+Registrasi selalu membuat akun pencari dengan saldo simulasi awal Rp 500.000. Untuk menjadi penyedia, buka Profil lalu pilih **Daftar menjadi penyedia** dan lengkapi data keahlian.
+
+Gunakan tombol akun demo pada halaman login untuk masuk langsung. Logout lalu masuk dengan role berbeda untuk menguji alur transaksi lintas peran pada database yang sama.
+
+### Alur transaksi lengkap
+
+1. Masuk sebagai pencari. Pilih jasa, isi order, lalu selesaikan pembayaran (saldo demo atau Midtrans Sandbox).
+2. Masuk sebagai penyedia. Buka Riwayat dan pilih **Tandai selesai** dengan catatan/tautan hasil pada pesanan yang dibayar.
+3. Masuk kembali sebagai pencari. Pilih **Pekerjaan diterima** atau **Ajukan komplain**.
+4. Masuk sebagai admin, lalu pilih **Tinjau pesanan** di Ringkasan admin.
+5. Pilih **Approve** untuk meneruskan harga jasa ke saldo penyedia, atau **Reject / Refund** untuk mengembalikan total pembayaran termasuk biaya layanan ke saldo pembeli.
 
 ---
 
@@ -67,7 +126,7 @@ Aplikasi ini dikembangkan menggunakan **Flutter** dan **Dart** dengan antarmuka 
 
 ### 1. Prasyarat
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) (versi 3.13 ke atas)
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (dengan Dart SDK yang sesuai `pubspec.yaml`, saat ini `^3.13.2`)
 - [Android Studio](https://developer.android.com/studio) / VS Code dengan ekstensi Flutter & Dart
 - Emulator Android / iOS Simulator atau perangkat fisik dengan fitur *USB Debugging* aktif
 
@@ -109,21 +168,88 @@ flutter run
 
 ## Struktur Folder
 
+Project memakai struktur **by feature** yang sederhana. Setiap fitur menyimpan halamannya sendiri. Model, state sinkronisasi API, network client, dan widget yang dipakai lintas fitur ada di `core`.
+
 ```text
-TUBES_PPB_KELOMPOK-1/
-├── android/                      # Konfigurasi native Android
-├── ios/                          # Konfigurasi native iOS
-├── lib/                          # Kode sumber utama Flutter
-│   ├── pages/                    # Komponen halaman antarmuka
-│   │   ├── beranda_page.dart     # Halaman utama & pengenalan platform
-│   │   ├── detail_jasa_page.dart # Halaman profil talent & paket
-│   │   ├── katalog_page.dart     # Halaman katalog penjelajahan jasa
-│   │   ├── order_page.dart       # Halaman kalkulasi dan checkout pemesanan
-│   │   └── tambah_jasa_page.dart # Halaman pendaftaran jasa baru
-│   ├── talent.dart               # Model data Talent & logika harga paket
-│   ├── talent_data.dart          # Mock dataset talent freelance
-│   └── main.dart                 # Entry point aplikasi & konfigurasi tema Material 3
-├── test/                         # Pengujian unit & widget
-├── pubspec.yaml                  # Konfigurasi dependensi dan metadata proyek
-└── README.md                     # Dokumentasi proyek
+lib/
+  main.dart                         # Entry point
+  app/
+    app.dart                        # App, theme, and login gate
+    main_page.dart                  # Main tabs and navigation
+    app_route.dart                  # Instant page navigation
+    widgets/
+      navbar.dart
+  core/
+    network/
+      api_client.dart               # HTTP client (CSRF, Bearer JWT, pagination, error handling)
+    data/
+      demo_store.dart               # Shared ChangeNotifier: API sync, session, state getters
+      store_sesi.dart               # Login, register, logout, edit profile
+      store_akun.dart               # Provider signup, admin account CRUD, delete own account
+      store_jasa.dart               # Save and delete services
+      store_katalog.dart            # Favorites, recent views, and admin post moderation
+      store_ulasan.dart             # Review create, update, delete
+      store_pesanan.dart            # Order, demo payment, Midtrans checkout/sync, delivery, decisions
+      store_statistik.dart          # Provider business statistics
+      talent_data.dart              # Service list populated from API
+    models/
+      paket_jasa.dart
+      pengguna.dart
+      talent.dart
+      pesanan.dart
+      ulasan.dart
+      statistik_penyedia.dart
+    utils/
+      validators.dart               # Shared email and password validators
+    theme/
+      app_colors.dart
+      app_spacing.dart
+    widgets/
+      demo_ui.dart                  # Shared dialogs, async action runner, and status badge
+      talent_card.dart              # Catalog and favorites card
+      choice_pill.dart              # Accessible horizontal filter controls
+      app_select.dart               # Custom selection and action menus
+      sewaskill_logo.dart
+      danger_button.dart
+  features/
+    auth/pages/
+      auth_page.dart
+    beranda/
+      pages/beranda_page.dart
+      widgets/ringkasan_beranda.dart
+      widgets/dashboard_penyedia.dart
+    katalog/pages/
+      katalog_page.dart
+    jasa/pages/
+      detail_jasa_page.dart
+      jasa_saya_page.dart
+      tambah_jasa_page.dart
+    order/pages/
+      order_page.dart
+      pembayaran_page.dart
+      riwayat_order_page.dart
+    order/widgets/
+      order_detail_sheet.dart
+    favorit/pages/
+      favorit_page.dart
+    profil/pages/
+      profil_page.dart
+      daftar_penyedia_page.dart
+    admin/pages/
+      admin_shell_page.dart
+      admin_dashboard_page.dart
+      admin_postingan_page.dart
+      admin_keamanan_page.dart
+      admin_pembelian_page.dart
+      admin_akun_page.dart
+      admin_form_akun_page.dart
 ```
+
+- Tambahkan halaman dan widget khusus fitur di dalam `features/<nama-fitur>/`.
+- Gunakan `core/widgets/` untuk komponen yang benar-benar dipakai lintas fitur.
+- Simpan state bersama di `core/data/demo_store.dart` dan panggil backend melalui `core/network/api_client.dart` agar akun, pesanan, favorit, ulasan, dan saldo tetap sinkron.
+- `app/main_page.dart` mengatur tab; halaman fitur tidak memegang navbar utama.
+
+Tidak ada tambahan layer MVVM atau paket state management eksternal (`ChangeNotifier` + `ApiClient`). Tautan portfolio dan checkout Midtrans dibuka melalui browser eksternal menggunakan `url_launcher`.
+
+Jalankan `flutter analyze` untuk memeriksa kode sebelum commit.
