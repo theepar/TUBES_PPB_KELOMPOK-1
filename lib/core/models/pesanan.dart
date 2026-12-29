@@ -1,3 +1,5 @@
+import '../network/api_client.dart';
+
 class Pesanan {
   final String id;
   final String talentId;
@@ -53,7 +55,9 @@ class Pesanan {
       hasil: '${json['resultUrl'] ?? ''}',
       keputusan: '${json['decision'] ?? ''}',
       alasan: '${json['complaint'] ?? ''}',
-      tanggal: DateTime.tryParse('${json['createdAt'] ?? ''}') ?? DateTime.now(),
+      tanggal:
+          DateTime.tryParse('${json['createdAt'] ?? ''}') ??
+          (throw const ApiException('Tanggal pesanan tidak valid.')),
       dibayarPada: DateTime.tryParse('${json['paidAt'] ?? ''}'),
     );
     order.disembunyikanBuyer = (json['hiddenForBuyer'] as bool?) ?? false;

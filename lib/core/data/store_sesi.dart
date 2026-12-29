@@ -11,9 +11,7 @@ extension DemoStoreSesi on DemoStore {
     if (token == null || token.isEmpty) {
       throw const ApiException('Token login tidak diterima dari server.');
     }
-    _api.simpanToken(token);
-    _pengguna = Pengguna.fromJson(data);
-    await muat();
+    await _startSession(token, data);
   }
 
   Future<void> loginDemo(String role) async {
@@ -46,9 +44,18 @@ extension DemoStoreSesi on DemoStore {
     if (token == null || token.isEmpty) {
       throw const ApiException('Token registrasi tidak diterima dari server.');
     }
+    await _startSession(token, data);
+  }
+
+  Future<void> _startSession(String token, Map<String, dynamic> data) async {
     _api.simpanToken(token);
-    _pengguna = Pengguna.fromJson(data);
-    await muat();
+    try {
+      _pengguna = Pengguna.fromJson(data);
+      await muat();
+    } catch (_) {
+      _kosongkan();
+      rethrow;
+    }
   }
 
   Future<void> logout() async {
