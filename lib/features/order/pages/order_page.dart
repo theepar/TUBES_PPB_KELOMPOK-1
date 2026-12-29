@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/talent.dart';
 import '../../../core/data/demo_store.dart';
+import '../../../core/data/talent_data.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/demo_ui.dart';
 import '../../../core/widgets/app_select.dart';
+import '../../../core/widgets/ui_kit.dart';
 import 'pembayaran_page.dart';
 import 'riwayat_order_page.dart';
 
@@ -23,6 +26,7 @@ class OrderPage extends StatefulWidget {
 class _OrderPageState extends State<OrderPage> {
   final _formKey = GlobalKey<FormState>();
   late String _paket = widget.paket ?? widget.talent.paketLayanan.first.nama;
+  late String _paketId = paketDariNama(widget.talent, _paket)?.id ?? '';
   String _metode = 'bca';
   String _catatan = '';
   late String _namaPemesan = DemoStore.instance.pengguna?.nama ?? '';
@@ -30,24 +34,54 @@ class _OrderPageState extends State<OrderPage> {
   String _whatsapp = '';
   bool _memuat = false;
 
-  int get _harga => widget.talent.hargaPaket(_paket);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      muatData(context, () => DemoStore.instance.segarkanJasa(_talent.id));
+    });
+  }
+
+  /// Follows the chosen package when the provider renames it. When it is gone,
+  /// selects the first one and tells the buyer.
+  void _ikutiPaket(Talent talent) {
+    final sama = talent.paketLayanan.where((p) => p.id == _paketId).firstOrNull;
+    if (sama != null && _paketId.isNotEmpty) {
+      _paket = sama.nama;
+      return;
+    }
+    if (_paketId.isEmpty && talent.paketLayanan.any((p) => p.nama == _paket)) {
+      return;
+    }
+    final hilang = _paket;
+    _paket = talent.paketLayanan.first.nama;
+    _paketId = talent.paketLayanan.first.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      pesanInfo(
+        context,
+        'Paket "$hilang" sudah tidak tersedia. Paket diganti ke "$_paket".',
+      );
+    });
+  }
+
+  /// The latest version of the service, because its price can change.
+  Talent get _talent =>
+      daftarTalent.where((t) => t.id == widget.talent.id).firstOrNull ??
+      widget.talent;
+
+  int get _harga => _talent.hargaPaket(_paket);
   int get _biayaLayanan => (_harga * 0.05).round();
   int get _total => _harga + _biayaLayanan;
 
-  String? _wajib(String? nilai) {
-    if (nilai == null || nilai.trim().isEmpty) {
-      return 'Kolom ini wajib diisi';
-    }
-    return null;
-  }
-
   Future<void> _kirim() async {
-    if (_memuat || !_formKey.currentState!.validate()) return;
+    if (_memuat || !validasiForm(_formKey)) return;
     final store = DemoStore.instance;
     setState(() => _memuat = true);
     try {
       final order = await store.buatOrder(
-        widget.talent,
+        _talent,
         _paket,
         _catatan,
         _metode,
@@ -60,13 +94,21 @@ class _OrderPageState extends State<OrderPage> {
         context,
         AppRoute(builder: (_) => PembayaranPage(order: order)),
       );
-      if (!mounted) return;
+      // When the session ended, this page is already closed.
+      if (!mounted || store.pengguna == null) return;
       Navigator.pushReplacement(
         context,
-        AppRoute(builder: (_) => const RiwayatOrderPage()),
+        AppRoute(
+          builder: (_) => const TarikSegarkan(child: RiwayatOrderPage()),
+        ),
       );
     } on ApiException catch (e) {
-      if (mounted) pesanInfo(context, e.message);
+      if (!mounted) return;
+      pesanInfo(context, e.message);
+      // The service may have changed, so show its current packages.
+      if (store.pengguna != null) {
+        await muatData(context, () => store.segarkanJasa(_talent.id));
+      }
     } on StateError catch (e) {
       if (mounted) pesanInfo(context, e.message);
     } finally {
@@ -89,9 +131,14 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: DemoStore.instance,
+    builder: (context, _) => _halaman(context),
+  );
+
+  Widget _halaman(BuildContext context) {
     final tema = Theme.of(context).textTheme;
-    final talent = widget.talent;
+    final talent = _talent;
 
     if (!DemoStore.instance.isPencari) {
       return Scaffold(
@@ -99,6 +146,13 @@ class _OrderPageState extends State<OrderPage> {
         body: const Center(child: Text('Hanya pencari bisa memesan jasa')),
       );
     }
+    if (talent.paketLayanan.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Order')),
+        body: const Center(child: Text('Pilihan layanan belum tersedia')),
+      );
+    }
+    _ikutiPaket(talent);
     return Scaffold(
       appBar: AppBar(title: const Text('Order')),
       body: ListView(
@@ -117,9 +171,7 @@ class _OrderPageState extends State<OrderPage> {
                   Row(
                     children: [
                       CircleAvatar(
-                        child: Text(
-                          talent.nama.isEmpty ? '?' : talent.nama[0],
-                        ),
+                        child: Text(hurufAwal(talent.nama)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -140,8 +192,8 @@ class _OrderPageState extends State<OrderPage> {
                   const Divider(),
                   _baris('Total Pembayaran', 'Rp $_total', tebal: true),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Estimasi selesai: 2 hari kerja setelah brief diterima',
+                  Text(
+                    'Estimasi selesai: ${talent.days} hari kerja setelah brief diterima',
                   ),
                 ],
               ),
@@ -165,7 +217,8 @@ class _OrderPageState extends State<OrderPage> {
                         hintText: 'Contoh: Dinda Rahayu',
                       ),
                       onChanged: (v) => _namaPemesan = v,
-                      validator: _wajib,
+                      validator: (v) =>
+                          Validators.teks(v, 'Nama lengkap', maks: 80),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -176,15 +229,7 @@ class _OrderPageState extends State<OrderPage> {
                         hintText: 'Contoh: dinda@email.com',
                       ),
                       onChanged: (v) => _emailPemesan = v,
-                      validator: (nilai) {
-                        if (nilai == null || nilai.trim().isEmpty) {
-                          return 'Email wajib diisi';
-                        }
-                        if (!nilai.contains('@')) {
-                          return 'Format email belum benar';
-                        }
-                        return null;
-                      },
+                      validator: Validators.email,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -195,8 +240,12 @@ class _OrderPageState extends State<OrderPage> {
                       ),
                       onChanged: (v) => _whatsapp = v,
                       validator: (v) {
-                        final wajib = _wajib(v);
-                        if (wajib != null) return wajib;
+                        final batas = Validators.teks(
+                          v,
+                          'Nomor WhatsApp',
+                          maks: 30,
+                        );
+                        if (batas != null) return batas;
                         if (!RegExp(r'^[+\d\s()-]*$').hasMatch(v!.trim())) {
                           return 'Format nomor WhatsApp tidak valid';
                         }
@@ -214,7 +263,10 @@ class _OrderPageState extends State<OrderPage> {
                         for (final paket in talent.paketLayanan)
                           paket.nama: paket.nama,
                       },
-                      onChanged: (value) => setState(() => _paket = value),
+                      onChanged: (value) => setState(() {
+                        _paket = value;
+                        _paketId = paketDariNama(talent, value)?.id ?? '';
+                      }),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -225,13 +277,8 @@ class _OrderPageState extends State<OrderPage> {
                         hintText: 'Jelaskan tema, gaya yang diinginkan, dan referensi.',
                         alignLabelWithHint: true,
                       ),
-                      validator: (v) {
-                        final wajib = _wajib(v);
-                        if (wajib != null) return wajib;
-                        return v!.trim().length < 5
-                            ? 'Brief minimal 5 karakter'
-                            : null;
-                      },
+                      validator: (v) =>
+                          Validators.teks(v, 'Brief', min: 5, maks: 10000),
                     ),
                     const SizedBox(height: 24),
                     Text('Metode Pembayaran', style: tema.titleMedium),

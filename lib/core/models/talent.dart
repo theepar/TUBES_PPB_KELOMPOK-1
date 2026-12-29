@@ -8,6 +8,9 @@ class Talent {
   final String bidang;
   final String lokasi;
   final bool tampil;
+
+  /// Hidden by an admin. [tampil] is also false when the provider is blocked.
+  final bool disembunyikan;
   final List<PaketJasa> paketLayanan;
   final double rating;
   final int jumlahUlasan;
@@ -25,6 +28,7 @@ class Talent {
     required this.bidang,
     this.lokasi = 'Bandung',
     this.tampil = true,
+    this.disembunyikan = false,
     required this.paketLayanan,
     required this.rating,
     required this.jumlahUlasan,
@@ -53,6 +57,7 @@ class Talent {
           '${json['location'] ?? owner?['location'] ?? ''}',
       tampil:
           (json['available'] as bool?) ?? !((json['hidden'] as bool?) ?? false),
+      disembunyikan: (json['hidden'] as bool?) ?? false,
       paketLayanan: ((json['packages'] as List?) ?? const [])
           .map((p) => PaketJasa.fromJson(Map<String, dynamic>.from(p as Map)))
           .toList(),
@@ -89,6 +94,7 @@ class Talent {
     String? bidang,
     String? lokasi,
     bool? tampil,
+    bool? disembunyikan,
     String? nama,
     double? rating,
     int? jumlahUlasan,
@@ -111,6 +117,7 @@ class Talent {
       bidang: bidang ?? this.bidang,
       lokasi: lokasi ?? this.lokasi,
       tampil: tampil ?? this.tampil,
+      disembunyikan: disembunyikan ?? this.disembunyikan,
       paketLayanan: paketLayanan ?? this.paketLayanan,
       rating: rating ?? this.rating,
       jumlahUlasan: jumlahUlasan ?? this.jumlahUlasan,

@@ -3,6 +3,7 @@ import '../../../core/widgets/province_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/data/demo_store.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/demo_ui.dart';
 import '../../../core/theme/app_colors.dart';
 
@@ -17,8 +18,6 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
   String _keahlian = '', _pengalaman = '';
   late String _lokasi = DemoStore.instance.pengguna?.lokasi ?? '';
   bool _memuat = false;
-  String? _wajib(String? value) =>
-      value == null || value.trim().isEmpty ? 'Kolom ini wajib diisi' : null;
   @override
   Widget build(BuildContext context) {
     if (!DemoStore.instance.isPencari) {
@@ -68,7 +67,8 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
                         hintText: 'Contoh: Desain grafis',
                       ),
                       onChanged: (v) => _keahlian = v,
-                      validator: _wajib,
+                      validator: (v) =>
+                          Validators.teks(v, 'Keahlian', maks: 2000),
                     ),
                     const SizedBox(height: 20),
                     TextFormField(
@@ -81,7 +81,8 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
                       minLines: 4,
                       maxLines: 6,
                       onChanged: (v) => _pengalaman = v,
-                      validator: _wajib,
+                      validator: (v) =>
+                          Validators.teks(v, 'Pengalaman', maks: 4000),
                     ),
                     const SizedBox(height: 20),
                     ProvinceField(
@@ -94,7 +95,7 @@ class _DaftarPenyediaPageState extends State<DaftarPenyediaPage> {
                       onPressed: _memuat
                           ? null
                           : () async {
-                              if (!_form.currentState!.validate()) return;
+                              if (!validasiForm(_form)) return;
                               setState(() => _memuat = true);
                               final ok = await jalankanAksi(
                                 context,

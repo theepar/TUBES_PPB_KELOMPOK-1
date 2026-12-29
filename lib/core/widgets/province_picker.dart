@@ -21,13 +21,23 @@ class ProvinceField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   const ProvinceField({super.key, this.initial, required this.onChanged});
 
+  /// Keeps a stored place that belongs to no known province, so the other
+  /// fields of a form can be saved without replacing it.
+  String? get _awal {
+    final lokasi = (initial ?? '').trim();
+    return lokasi.isEmpty ? null : provinceOf(lokasi) ?? lokasi;
+  }
+
   @override
   Widget build(BuildContext context) => FormField<String>(
-    initialValue: provinceOf(initial ?? ''),
+    initialValue: _awal,
     validator: (v) => v == null ? 'Pilih provinsi' : null,
     builder: (state) => InkWell(
       onTap: () async {
-        final result = await chooseProvince(context, current: state.value);
+        final result = await chooseProvince(
+          context,
+          current: provinceOf(state.value ?? ''),
+        );
         if (result == null || !state.mounted) return;
         state.didChange(result);
         onChanged(result);
@@ -147,29 +157,31 @@ class _ProvincePickerState extends State<ProvincePicker> {
                       setState(() => query = v.trim().toLowerCase()),
                 ),
               ),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                leading: loading
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.my_location),
-                title: Text(
-                  loading
-                      ? 'Mendeteksi provinsi...'
-                      : error ?? 'Lokasi saat ini: $detected',
-                  style: const TextStyle(fontSize: 14),
+              // Leave room for the results while the keyboard is open.
+              if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                  leading: loading
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location),
+                  title: Text(
+                    loading
+                        ? 'Mendeteksi provinsi...'
+                        : error ?? 'Lokasi saat ini: $detected',
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  subtitle: detected == null
+                      ? null
+                      : Text(
+                          selected == detected
+                              ? 'Terpilih'
+                              : 'Gunakan lokasi ini',
+                        ),
+                  onTap: detected == null ? null : () => _select(detected!),
                 ),
-                subtitle: detected == null
-                    ? null
-                    : Text(
-                        selected == detected
-                            ? 'Terpilih'
-                            : 'Gunakan lokasi ini',
-                      ),
-                onTap: detected == null ? null : () => _select(detected!),
-              ),
               const Divider(height: 1),
               Expanded(
                 child: names.isEmpty

@@ -1,5 +1,14 @@
 part of 'demo_store.dart';
 
+/// Default covers, the same as on the web app.
+const gambarKategori = {
+  'desain': '/assets/images/sora-branding.webp',
+  'koding': '/assets/images/studio-website.webp',
+  'video': '/assets/images/cerita-video.webp',
+  'konten': '/assets/images/ruang-kata.webp',
+  'foto': '/assets/images/nusa-social.webp',
+};
+
 extension DemoStoreJasa on DemoStore {
   Future<void> simpanTalent(Talent talent, {bool baru = false}) async {
     if (!isPenyedia || talent.ownerId != _pengguna?.id) {
@@ -27,13 +36,18 @@ extension DemoStoreJasa on DemoStore {
         throw StateError('Jasa bukan milik Anda');
       }
     }
+    // A default cover follows the category. An uploaded image stays as it is.
+    final gambar =
+        talent.image.isEmpty || gambarKategori.containsValue(talent.image)
+        ? gambarKategori[talent.category] ?? ''
+        : talent.image;
     final body = <String, dynamic>{
       'title': talent.bidang.trim(),
       'category': talent.category,
       'description': talent.deskripsi.trim(),
       'days': talent.days,
       'portfolioUrl': talent.portfolioUrl?.trim() ?? '',
-      if (talent.image.isNotEmpty) 'image': talent.image,
+      if (gambar.isNotEmpty) 'image': gambar,
       'packages': [
         for (final p in talent.paketLayanan)
           {
@@ -67,7 +81,7 @@ extension DemoStoreJasa on DemoStore {
     } else {
       daftarTalent[i] = saved;
     }
-    await _segarkanStatistik();
+    await _muatSetelahSimpan(_segarkanStatistik);
     refresh();
   }
 
@@ -83,7 +97,7 @@ extension DemoStoreJasa on DemoStore {
     reviews.removeWhere((r) => r.talentId == talent.id);
     _favorites.remove(talent.id);
     _recentIds.remove(talent.id);
-    await _segarkanStatistik();
+    await _muatSetelahSimpan(_segarkanStatistik);
     refresh();
   }
 }

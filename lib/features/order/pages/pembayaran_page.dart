@@ -20,15 +20,16 @@ class _PembayaranPageState extends State<PembayaranPage> {
 
   Future<void> _bayar() async {
     if (_memuat) return;
+    final berhasil = _berhasil;
     setState(() => _memuat = true);
     final ok = await jalankanAksi(
       context,
-      () => DemoStore.instance.bayar(widget.order, berhasil: _berhasil),
+      () => DemoStore.instance.bayar(widget.order, berhasil: berhasil),
     );
     if (!mounted) return;
     setState(() {
       _memuat = false;
-      if (ok && !_berhasil) {
+      if (ok && !berhasil) {
         _pesan =
             'Pembayaran gagal. Pesanan tetap menunggu pembayaran dan dapat dicoba lagi.';
       } else if (ok) {
@@ -131,7 +132,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
                       ),
                       const SizedBox(height: 20),
                       StatusBadge(status: order.status),
-                      if (_pesan != null) ...[
+                      if (menunggu && _pesan != null) ...[
                         const SizedBox(height: 20),
                         Container(
                           padding: const EdgeInsets.all(16),
@@ -166,7 +167,7 @@ class _PembayaranPageState extends State<PembayaranPage> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        if (store.midtransEnabled) ...[
+                        if (store.midtransEnabled && store.isPencari) ...[
                           OutlinedButton(
                             onPressed: _memuat ? null : _bayarMidtrans,
                             child: const Text('Bayar dengan Midtrans'),
@@ -196,16 +197,16 @@ class _PembayaranPageState extends State<PembayaranPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Simulasi pembayaran',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Pilih hasil untuk tombol Bayar sekarang. Tidak ada uang yang ditagih.',
-                      style: TextStyle(color: AppColors.inkSoft, height: 1.5),
-                    ),
                     if (menunggu && store.demoPaymentEnabled) ...[
+                      const Text(
+                        'Simulasi pembayaran',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Pilih hasil untuk tombol Bayar sekarang. Tidak ada uang yang ditagih.',
+                        style: TextStyle(color: AppColors.inkSoft, height: 1.5),
+                      ),
                       const SizedBox(height: 16),
                       Row(
                         children: [

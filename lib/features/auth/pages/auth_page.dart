@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/widgets/province_picker.dart';
 
 import 'package:flutter/material.dart';
@@ -21,15 +23,15 @@ class _AuthPageState extends State<AuthPage> {
   bool _lihatPassword = false;
   bool _memuat = false;
   String _nama = '', _email = '', _password = '', _lokasi = '';
-  String? _wajib(String? v) {
-    final text = (v ?? '').trim();
-    if (text.isEmpty) return 'Kolom ini wajib diisi';
-    if (text.length < 2) return 'Minimal 2 karakter';
-    return null;
+
+  @override
+  void initState() {
+    super.initState();
+    DemoStore.instance.bangunkanServer();
   }
 
   Future<void> _masuk() async {
-    if (_memuat || !_form.currentState!.validate()) return;
+    if (_memuat || !validasiForm(_form)) return;
     setState(() => _memuat = true);
     await jalankanAksi(context, () async {
       if (_register) {
@@ -37,14 +39,18 @@ class _AuthPageState extends State<AuthPage> {
       } else {
         await DemoStore.instance.login(_email, _password);
       }
-    });
+    }, indikator: false);
     if (mounted) setState(() => _memuat = false);
   }
 
   Future<void> _masukDemo(String role) async {
     if (_memuat) return;
     setState(() => _memuat = true);
-    await jalankanAksi(context, () => DemoStore.instance.loginDemo(role));
+    await jalankanAksi(
+      context,
+      () => DemoStore.instance.loginDemo(role),
+      indikator: false,
+    );
     if (mounted) setState(() => _memuat = false);
   }
 
@@ -111,7 +117,7 @@ class _AuthPageState extends State<AuthPage> {
               key: const ValueKey('auth-nama'),
               decoration: const InputDecoration(labelText: 'Nama'),
               onChanged: (v) => _nama = v,
-              validator: _wajib,
+              validator: (v) => Validators.teks(v, 'Nama', min: 2, maks: 80),
             ),
             const SizedBox(height: AppSpacing.fieldGap),
             ProvinceField(
@@ -125,7 +131,10 @@ class _AuthPageState extends State<AuthPage> {
             keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(labelText: 'Email'),
             onChanged: (v) => _email = v,
-            validator: Validators.email,
+            // An account from the web app can have an unusual address.
+            validator: (v) => _register
+                ? Validators.email(v)
+                : Validators.teks(v, 'Email', maks: 120),
           ),
           const SizedBox(height: AppSpacing.fieldGap),
           TextFormField(
@@ -165,6 +174,7 @@ class _AuthPageState extends State<AuthPage> {
                   )
                 : Text(_register ? 'Daftar' : 'Masuk'),
           ),
+          if (_memuat) const _InfoServer(),
           const SizedBox(height: AppSpacing.actionGap),
           TextButton(
             onPressed: () => setState(() {
@@ -258,4 +268,42 @@ class _AuthPageState extends State<AuthPage> {
       ],
     );
   }
+}
+
+/// Explains a long first request, because a sleeping server starts slowly.
+class _InfoServer extends StatefulWidget {
+  const _InfoServer();
+  @override
+  State<_InfoServer> createState() => _InfoServerState();
+}
+
+class _InfoServerState extends State<_InfoServer> {
+  late final Timer _waktu;
+  bool _tampil = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _waktu = Timer(const Duration(seconds: 5), () {
+      setState(() => _tampil = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _waktu.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _tampil
+      ? const Padding(
+          padding: EdgeInsets.only(top: 12),
+          child: Text(
+            'Server sedang disiapkan. Ini bisa memakan waktu sampai satu menit.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.inkSoft, height: 1.4),
+          ),
+        )
+      : const SizedBox.shrink();
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/demo_store.dart';
+import '../../../core/widgets/demo_ui.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../app/app_route.dart';
 import '../../jasa/pages/jasa_saya_page.dart';
@@ -100,7 +101,9 @@ class _DashboardPenyediaState extends State<DashboardPenyedia> {
         OutlinedButton.icon(
           onPressed: () => Navigator.push(
             context,
-            AppRoute(builder: (_) => const JasaSayaPage()),
+            AppRoute(
+              builder: (_) => const TarikSegarkan(child: JasaSayaPage()),
+            ),
           ),
           icon: const Icon(Icons.storefront_outlined),
           label: Text('Jasa saya (${data.perJasa.length})'),

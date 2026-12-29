@@ -11,30 +11,45 @@ extension DemoStoreUlasan on DemoStore {
       throw StateError('Isi bintang dan komentar');
     }
     final body = {'rating': rating, 'comment': komentar.trim()};
+    final Object? res;
     if (id == null) {
-      await _api.post(
+      res = await _api.post(
         '/services/${Uri.encodeComponent(talentId)}/reviews',
         body,
       );
     } else {
-      await _api.patch('/reviews/${Uri.encodeComponent(id)}', body);
+      try {
+        res = await _api.patch('/reviews/${Uri.encodeComponent(id)}', body);
+      } on ApiException catch (e) {
+        // The review was already deleted on another device.
+        if (e.status == 404) reviews.removeWhere((r) => r.id == id);
+        refresh();
+        rethrow;
+      }
     }
-    await Future.wait([
-      muatUlasan(talentId),
-      _segarkanJasa(talentId),
-    ]);
-    refresh();
+    _nomorUlasan(talentId);
+    if (res is Map && res['id'] != null) {
+      final ulasan = Ulasan.fromJson(Map<String, dynamic>.from(res));
+      reviews
+        ..removeWhere((r) => r.id == ulasan.id)
+        ..insert(0, ulasan);
+    }
+    await _muatSetelahSimpan(() => muatDetail(talentId));
   }
 
   Future<void> hapusUlasan(Ulasan review) async {
     if (review.userId != _pengguna?.id) {
       throw StateError('Ulasan bukan milik Anda');
     }
-    await _api.delete('/reviews/${Uri.encodeComponent(review.id)}');
-    await Future.wait([
-      muatUlasan(review.talentId),
-      _segarkanJasa(review.talentId),
-    ]);
+    try {
+      await _api.delete('/reviews/${Uri.encodeComponent(review.id)}');
+    } on ApiException catch (e) {
+      // Already deleted on another device, which is what the user wants.
+      if (e.status != 404) rethrow;
+    }
+    _nomorUlasan(review.talentId);
+    reviews.removeWhere((r) => r.id == review.id);
+    await _muatSetelahSimpan(() => muatDetail(review.talentId));
     refresh();
   }
 }

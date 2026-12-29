@@ -12,6 +12,7 @@ import '../features/jasa/pages/tambah_jasa_page.dart';
 import '../features/order/pages/riwayat_order_page.dart';
 import '../features/favorit/pages/favorit_page.dart';
 import '../core/data/demo_store.dart';
+import '../core/widgets/demo_ui.dart';
 
 class MainPage extends StatefulWidget {
   final Pengguna pengguna;
@@ -30,6 +31,7 @@ class _MainPageState extends State<MainPage> {
     setState(() {
       _selectedIndex = index;
     });
+    DemoStore.instance.segarkanOtomatis();
   }
 
   Future<void> _bukaTambahJasa() async {
@@ -64,7 +66,9 @@ class _MainPageState extends State<MainPage> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: IndexedStack(index: _selectedIndex, children: pages),
+      body: TarikSegarkan(
+        child: IndexedStack(index: _selectedIndex, children: pages),
+      ),
       bottomNavigationBar: Navbar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _onItemTapped,

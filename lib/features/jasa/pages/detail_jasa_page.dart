@@ -7,10 +7,12 @@ import '../../../core/models/talent.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../order/pages/order_page.dart';
 import '../../../core/data/demo_store.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/models/ulasan.dart';
 import '../../../core/widgets/demo_ui.dart';
 import '../../../core/widgets/app_select.dart';
 import '../../../core/widgets/choice_pill.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../../core/data/talent_data.dart';
 
 class DetailJasaPage extends StatefulWidget {
@@ -24,17 +26,27 @@ class DetailJasaPage extends StatefulWidget {
 
 class _DetailJasaPageState extends State<DetailJasaPage> {
   String? _paket;
+  bool _memuat = true;
 
   @override
   void initState() {
     super.initState();
     Future.microtask(() async {
-      final store = DemoStore.instance;
-      if (mounted) {
-        await jalankanAksi(context, () => store.muatUlasan(widget.talent.id));
+      await _muat();
+      if (widget.talent.tampil) {
+        await DemoStore.instance.catatDilihat(widget.talent.id);
       }
-      await store.catatDilihat(widget.talent.id);
     });
+  }
+
+  Future<void> _muat() async {
+    if (!mounted) return;
+    setState(() => _memuat = true);
+    await muatData(
+      context,
+      () => DemoStore.instance.muatDetail(widget.talent.id),
+    );
+    if (mounted) setState(() => _memuat = false);
   }
 
   Future<void> _editUlasan(String talentId, {Ulasan? review}) async {
@@ -119,7 +131,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                       initialValue: komentar,
                       minLines: 4,
                       maxLines: 6,
-                      maxLength: 500,
+                      maxLength: 2000,
                       decoration: const InputDecoration(
                         labelText: 'Komentar',
                         hintText: 'Ceritakan hasil pekerjaan dan pengalamanmu.',
@@ -127,9 +139,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                       ),
                       onChanged: (value) => komentar = value,
                       validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Komentar wajib diisi'
-                          : null,
+                          Validators.teks(value, 'Komentar', maks: 2000),
                     ),
                   ],
                 ),
@@ -163,9 +173,9 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                         Navigator.pop(ctx);
                       }
                     },
-                    child: const Text(
-                      'Simpan ulasan',
-                      textAlign: TextAlign.center,
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Simpan ulasan'),
                     ),
                   ),
                 ),
@@ -221,6 +231,9 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
       orElse: () => t.paketLayanan.first,
     );
     final reviews = store.ulasanJasa(t.id);
+    final ulasanku = reviews
+        .where((r) => r.userId == store.pengguna?.id)
+        .firstOrNull;
     final punyaPortfolio = t.portfolioUrl != null && t.portfolioUrl!.isNotEmpty;
 
     return Scaffold(
@@ -239,6 +252,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
         ),
         centerTitle: true,
         actions: [
+          if (t.tampil)
           IconButton(
             tooltip: store.favorit.contains(t.id)
                 ? 'Hapus favorit'
@@ -255,7 +269,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
           ),
         ],
       ),
-      bottomNavigationBar: store.isPencari
+      bottomNavigationBar: store.isPencari && t.tampil
           ? SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -280,6 +294,16 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!t.tampil) ...[
+                    const Text(
+                      'Jasa ini tidak tampil di katalog.',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF825600),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     t.bidang,
                     style: const TextStyle(
@@ -311,7 +335,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                       CircleAvatar(
                         backgroundColor: AppColors.primary,
                         child: Text(
-                          t.nama.isNotEmpty ? t.nama.substring(0, 1) : '',
+                          hurufAwal(t.nama),
                           style: const TextStyle(color: Colors.white),
                         ),
                       ),
@@ -335,7 +359,12 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          '${t.rating.toStringAsFixed(1)} / 5 | ${t.jumlahUlasan} ulasan | ${t.jumlahOrder} order',
+                          [
+                            '${t.rating.toStringAsFixed(1)} / 5',
+                            '${t.jumlahUlasan} ulasan',
+                            if (t.jumlahOrder > 0) '${t.jumlahOrder} order',
+                            '${t.days} hari kerja',
+                          ].join(' | '),
                           style: const TextStyle(
                             fontSize: 12.5,
                             color: AppColors.inkSoft,
@@ -425,19 +454,36 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          if (store.isPencari)
+          if (store.isPencari && t.tampil && store.ulasanDimuat(t.id))
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
-                onPressed: () => _editUlasan(t.id),
+                onPressed: () => _editUlasan(t.id, review: ulasanku),
                 icon: const Icon(Icons.rate_review_outlined),
-                label: const Text('Tulis ulasan'),
+                label: Text(ulasanku == null ? 'Tulis ulasan' : 'Ubah ulasan'),
               ),
             ),
           if (reviews.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Belum ada ulasan'),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                !t.tampil
+                    ? 'Ulasan tidak ditampilkan selama jasa tidak tampil.'
+                    : store.ulasanDimuat(t.id)
+                    ? 'Belum ada ulasan'
+                    : _memuat
+                    ? 'Memuat ulasan...'
+                    : 'Ulasan belum bisa dimuat.',
+              ),
+            ),
+          if (t.tampil && !_memuat && !store.ulasanDimuat(t.id))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _muat,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Coba lagi'),
+              ),
             ),
           for (final review in reviews)
             Card(
@@ -455,7 +501,7 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
-                        if (review.userId == store.pengguna?.id)
+                        if (store.isPencari && review.id == ulasanku?.id)
                           AppActionMenu(
                             options: const {
                               'edit': 'Edit ulasan',

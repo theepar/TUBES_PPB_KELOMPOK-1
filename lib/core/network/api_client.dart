@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+
+import 'http_client_stub.dart'
+    if (dart.library.js_interop) 'http_client_web.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -19,6 +23,46 @@ String _alamatBawaan() {
   return 'https://sewaskill-kelompok-1.vercel.app/api/v1';
 }
 
+// Field names in the server's validation messages, as shown in the forms.
+const _namaKolom = {
+  'name': 'nama',
+  'email': 'email',
+  'password': 'kata sandi',
+  'location': 'provinsi',
+  'skills': 'keahlian',
+  'experience': 'pengalaman',
+  'title': 'nama jasa',
+  'category': 'kategori',
+  'description': 'deskripsi',
+  'days': 'lama pengerjaan',
+  'portfolioUrl': 'link portfolio',
+  'packages': 'pilihan layanan',
+  'price': 'harga',
+  'brief': 'brief',
+  'buyerName': 'nama lengkap',
+  'whatsapp': 'nomor WhatsApp',
+  'comment': 'komentar',
+  'rating': 'bintang',
+  'resultUrl': 'hasil pekerjaan',
+  'complaint': 'alasan komplain',
+};
+
+/// Turns messages such as "packages.0.price must not be greater than 1" into
+/// one Indonesian sentence.
+String pesanValidasi(List fields) {
+  final kolom = <String>{};
+  for (final field in fields) {
+    final path = '$field'.split(' ').first.split('.');
+    final nama = path.reversed
+        .map((bagian) => _namaKolom[bagian])
+        .whereType<String>()
+        .firstOrNull;
+    if (nama == null) return 'Periksa lagi data yang diisi.';
+    kolom.add(nama);
+  }
+  return 'Periksa lagi isian ${kolom.join(', ')}.';
+}
+
 class ApiClient {
   static final instance = ApiClient._();
 
@@ -26,11 +70,40 @@ class ApiClient {
 
   final String baseUrl = _alamatBawaan();
 
+  // The server can sleep when unused and needs about a minute to start again.
+  static const batasWaktu = Duration(seconds: 70);
+
+  /// Called when the server no longer accepts the current token.
+  void Function()? onSesiBerakhir;
+
+  /// Goes up around every write, so a slow read can tell that it is outdated.
+  int mutasi = 0;
+
   String? _token;
 
   bool get punyaToken => _token != null;
 
   void simpanToken(String? token) => _token = token;
+
+  /// Wakes the server early. The result does not matter.
+  Future<void> bangunkanServer() async {
+    final client = buatClient();
+    try {
+      await client.get(Uri.parse('$baseUrl/health')).timeout(batasWaktu);
+    } catch (_) {
+      // The next real request reports connection problems.
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<({String token, String? cookie})>? _csrfBerjalan;
+
+  /// In a browser all requests share one session, so writes that start at the
+  /// same time must also share one CSRF request.
+  Future<({String token, String? cookie})> _csrfBersama(http.Client client) =>
+      _csrfBerjalan ??= _ambilCsrf(client)
+          .whenComplete(() => _csrfBerjalan = null);
 
   Future<({String token, String? cookie})> _ambilCsrf(
     http.Client client,
@@ -38,7 +111,7 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl/auth/csrf');
     final response = await client
         .get(uri, headers: const {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 20));
+        .timeout(batasWaktu);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         'Gagal memulai sesi ke server (${response.statusCode}).',
@@ -80,24 +153,33 @@ class ApiClient {
       'Accept': 'application/json',
       'X-Auth-Mode': 'bearer',
     };
-    if (_token != null) headers['Authorization'] = 'Bearer $_token';
+    final token = _token;
+    if (token != null) headers['Authorization'] = 'Bearer $token';
     if (body != null) headers['Content-Type'] = 'application/json';
     final encoded = body == null ? null : jsonEncode(body);
+    final isMutation = !const ['GET', 'HEAD', 'OPTIONS'].contains(method);
+    // Recording a view does not make loaded orders or services outdated.
+    final mengubahData = isMutation && !path.startsWith('/users/me/recent');
     http.Response response;
+    if (mengubahData) mutasi++;
     try {
-      final client = http.Client();
+      final client = buatClient();
       try {
-        final isMutation = !const ['GET', 'HEAD', 'OPTIONS'].contains(method);
-        if (_token == null && isMutation && path != '/auth/csrf') {
-          final csrf = await _ambilCsrf(client);
+        // Browsers also send the login cookie, which always needs a CSRF token.
+        if (isMutation && (token == null || kIsWeb)) {
+          final csrf = await (kIsWeb
+              ? _csrfBersama(client)
+              : _ambilCsrf(client));
           headers['X-CSRF-Token'] = csrf.token;
           if (csrf.cookie != null) headers['Cookie'] = csrf.cookie!;
         }
         final req = http.Request(method, uri)..headers.addAll(headers);
         if (encoded != null) req.body = encoded;
-        response = await http.Response.fromStream(
-          await client.send(req).timeout(const Duration(seconds: 25)),
-        );
+        // The limit covers the whole answer, not only its headers.
+        response = await client
+            .send(req)
+            .then(http.Response.fromStream)
+            .timeout(batasWaktu);
       } finally {
         client.close();
       }
@@ -113,6 +195,8 @@ class ApiClient {
         'API tidak dapat dihubungi. Periksa koneksi internet atau alamat server.',
         code: 'NETWORK_ERROR',
       );
+    } finally {
+      if (mengubahData) mutasi++;
     }
     if (response.statusCode == 204) return null;
     dynamic payload;
@@ -129,11 +213,16 @@ class ApiClient {
         kode = '${error['code'] ?? ''}';
         if (error['message'] is String) pesan = error['message'];
         if (error['fields'] is List && (error['fields'] as List).isNotEmpty) {
-          pesan = (error['fields'] as List).join(' ');
+          pesan = pesanValidasi(error['fields'] as List);
         }
       }
       if (response.statusCode == 401 && kode != 'INVALID_CREDENTIALS') {
-        _token = null;
+        pesan = 'Sesi berakhir. Silakan masuk lagi.';
+        // An old response must not end a newer session.
+        if (token != null && token == _token) {
+          _token = null;
+          onSesiBerakhir?.call();
+        }
       }
       throw ApiException(pesan, status: response.statusCode, code: kode);
     }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/pengguna.dart';
 import '../../../core/data/demo_store.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../../core/widgets/danger_button.dart';
@@ -51,9 +52,8 @@ class ProfilPage extends StatelessWidget {
                     initialValue: nama,
                     decoration: const InputDecoration(labelText: 'Nama'),
                     onChanged: (v) => nama = v,
-                    validator: (v) => v == null || v.trim().length < 2
-                        ? 'Nama minimal 2 karakter'
-                        : null,
+                    validator: (v) =>
+                        Validators.teks(v, 'Nama', min: 2, maks: 80),
                   ),
                   const SizedBox(height: 24),
                   ProvinceField(initial: lokasi, onChanged: (v) => lokasi = v),
@@ -88,9 +88,9 @@ class ProfilPage extends StatelessWidget {
                       Navigator.pop(ctx);
                     }
                   },
-                  child: const Text(
-                    'Simpan profil',
-                    textAlign: TextAlign.center,
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Simpan profil'),
                   ),
                 ),
               ),
@@ -296,7 +296,10 @@ class ProfilPage extends StatelessWidget {
                   '${store.statistikPenyedia().perJasa.length} jasa',
                   () => Navigator.push(
                     context,
-                    AppRoute(builder: (_) => const JasaSayaPage()),
+                    AppRoute(
+                      builder: (_) =>
+                          const TarikSegarkan(child: JasaSayaPage()),
+                    ),
                   ),
                 ),
               if (seller)

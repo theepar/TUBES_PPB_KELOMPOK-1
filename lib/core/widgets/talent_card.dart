@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/talent.dart';
 import '../theme/app_colors.dart';
+import 'ui_kit.dart';
 
 class TalentCard extends StatelessWidget {
   final Talent talent;
@@ -37,7 +38,7 @@ class TalentCard extends StatelessWidget {
                     radius: 22,
                     backgroundColor: AppColors.primary,
                     child: Text(
-                      talent.nama.isEmpty ? '?' : talent.nama[0],
+                      hurufAwal(talent.nama),
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -102,7 +103,11 @@ class TalentCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                '${talent.jumlahOrder} pesanan',
+                [
+                  '${talent.days} hari kerja',
+                  if (talent.jumlahOrder > 0) '${talent.jumlahOrder} pesanan',
+                  if (!talent.tampil) 'Tidak tampil di katalog',
+                ].join(' | '),
                 style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
               ),
               const Divider(height: 32),
