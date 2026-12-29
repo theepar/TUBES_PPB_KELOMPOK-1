@@ -1,3 +1,5 @@
+import '../location/province.dart';
+
 class Pengguna {
   final String id;
   final String nama;
@@ -33,7 +35,8 @@ class Pengguna {
     id: '${json['id'] ?? ''}',
     nama: '${json['name'] ?? 'Pengguna'}',
     email: '${json['email'] ?? ''}',
-    lokasi: '${json['location'] ?? ''}',
+    lokasi:
+        provinceOf('${json['location'] ?? ''}') ?? '${json['location'] ?? ''}',
     role: '${json['role'] ?? 'penyedia'}',
     status: '${json['status'] ?? 'aktif'}',
     saldo: (json['balance'] as num?)?.toInt() ?? 0,

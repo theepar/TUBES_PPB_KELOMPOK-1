@@ -7,5 +7,5 @@ class AppSpacing {
   static const actionGap = 12.0;
   static const sectionGap = 24.0;
   static const controlHeight = 52.0;
-  static const inputRadius = 16.0;
+  static const inputRadius = 12.0;
 }

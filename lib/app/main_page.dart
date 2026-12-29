@@ -45,11 +45,21 @@ class _MainPageState extends State<MainPage> {
     final store = DemoStore.instance;
     final pengguna = store.pengguna ?? widget.pengguna;
     final pages = <Widget>[
-      BerandaPage(pengguna: pengguna, onBukaKatalog: () => _onItemTapped(1)),
+      BerandaPage(
+        pengguna: pengguna,
+        onBukaKatalog: () => _onItemTapped(1),
+        onOrders: () => _onItemTapped(2),
+        onProfile: () => _onItemTapped(4),
+        onAdd: _bukaTambahJasa,
+      ),
       const KatalogPage(),
       const RiwayatOrderPage(),
       const FavoritPage(),
-      ProfilPage(pengguna: pengguna),
+      ProfilPage(
+        pengguna: pengguna,
+        onOrders: () => _onItemTapped(2),
+        onFavorites: () => _onItemTapped(3),
+      ),
     ];
 
     return Scaffold(
@@ -59,7 +69,7 @@ class _MainPageState extends State<MainPage> {
         selectedIndex: _selectedIndex,
         onDestinationSelected: _onItemTapped,
       ),
-      floatingActionButton: store.isPenyedia && _selectedIndex < 2
+      floatingActionButton: store.isPenyedia && _selectedIndex == 1
           ? FloatingActionButton.extended(
               onPressed: _bukaTambahJasa,
               backgroundColor: AppColors.primary,

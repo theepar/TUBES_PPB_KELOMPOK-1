@@ -1,124 +1,294 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/demo_store.dart';
+import '../../../core/widgets/ui_kit.dart';
+import '../../../app/app_route.dart';
+import '../../jasa/pages/jasa_saya_page.dart';
 import '../../../core/models/statistik_penyedia.dart';
+import '../../../core/models/pesanan.dart';
+import 'order_preview.dart';
 import '../../../core/theme/app_colors.dart';
 
 /// Ringkasan usaha untuk akun penyedia. Tidak menampilkan apa pun untuk role lain.
-class DashboardPenyedia extends StatelessWidget {
-  const DashboardPenyedia({super.key});
+class DashboardPenyedia extends StatefulWidget {
+  final VoidCallback onOrders, onAdd, onProfile;
+  const DashboardPenyedia({
+    super.key,
+    required this.onOrders,
+    required this.onAdd,
+    required this.onProfile,
+  });
 
+  @override
+  State<DashboardPenyedia> createState() => _DashboardPenyediaState();
+}
+
+class _DashboardPenyediaState extends State<DashboardPenyedia> {
+  int tab = 0;
   @override
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        if (!store.isPenyedia) return const SizedBox.shrink();
-        final data = store.statistikPenyedia();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
+    if (!store.isPenyedia) return const SizedBox.shrink();
+    final user = store.pengguna!;
+    final data = store.statistikPenyedia();
+    final orders = store.orders.where((o) => o.sellerId == user.id).toList()
+      ..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+    final active = orders.where((o) => !o.sudahAkhir).toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+      children: [
+        Row(
+          children: [
+            IconButton(
+              onPressed: widget.onProfile,
+              tooltip: 'Buka profil',
+              padding: EdgeInsets.zero,
+              icon: InitialAvatar(
+                nama: user.nama,
+                radius: 22,
+                background: Color(user.warnaAvatar),
+                foreground: Colors.white,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'USAHAMU',
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1.4,
-                      color: AppColors.inkSoft,
+                  Text(
+                    user.nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Performa jasamu',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Text(
+                    user.lokasi,
+                    style: const TextStyle(
+                      color: AppColors.inkSoft,
+                      fontSize: 13,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  _ringkasan(data),
-                  const SizedBox(height: 28),
-                  _judul('Pembelian per jasa'),
-                  _pembelianPerJasa(data),
-                  const SizedBox(height: 28),
-                  _judul('Sebaran rating'),
-                  _sebaranRating(data),
-                  const SizedBox(height: 28),
-                  _judul('Ulasan terbaru'),
-                  _ulasanTerbaru(store, data),
                 ],
               ),
             ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _judul(String teks) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Text(teks, style: const TextStyle(fontWeight: FontWeight.w600)),
-  );
-
-  Widget _ringkasan(StatistikPenyedia data) => Row(
-    children: [
-      Expanded(child: _angka('${data.totalDibeli}', 'Kali dibeli')),
-      const SizedBox(width: 12),
-      Expanded(
-        child: _angka(
-          data.jumlahUlasan == 0 ? '-' : data.rating.toStringAsFixed(1),
-          'Rating rata-rata',
-          bintang: data.jumlahUlasan > 0,
-        ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(child: _angka('${data.jumlahUlasan}', 'Ulasan')),
-    ],
-  );
-
-  Widget _angka(String nilai, String label, {bool bintang = false}) =>
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    nilai,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-                if (bintang) ...[
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.star_rounded,
-                    size: 18,
-                    color: AppColors.star,
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+            IconButton.filled(
+              onPressed: widget.onAdd,
+              tooltip: 'Tambah jasa',
+              icon: const Icon(Icons.add, color: Colors.white),
             ),
           ],
         ),
-      );
+        const SizedBox(height: 20),
+        _summary(data, orders),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(child: _metric('Terjual', '${data.totalDibeli}')),
+            Expanded(
+              child: _metric(
+                'Rating',
+                data.jumlahUlasan == 0 ? '-' : data.rating.toStringAsFixed(1),
+              ),
+            ),
+            Expanded(child: _metric('Ulasan', '${data.jumlahUlasan}')),
+          ],
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.push(
+            context,
+            AppRoute(builder: (_) => const JasaSayaPage()),
+          ),
+          icon: const Icon(Icons.storefront_outlined),
+          label: Text('Jasa saya (${data.perJasa.length})'),
+        ),
+        const SizedBox(height: 18),
+        DefaultTabController(
+          length: 3,
+          initialIndex: tab,
+          child: TabBar(
+            onTap: (value) => setState(() => tab = value),
+            labelPadding: EdgeInsets.zero,
+            labelColor: AppColors.primary,
+            unselectedLabelColor: AppColors.inkSoft,
+            indicatorSize: TabBarIndicatorSize.tab,
+            tabs: const [
+              Tab(text: 'Pesanan'),
+              Tab(text: 'Performa'),
+              Tab(text: 'Ulasan'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (tab == 0) ...[
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Pesanan masuk',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+              TextButton(
+                onPressed: widget.onOrders,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                child: const Text('Lihat semua'),
+              ),
+            ],
+          ),
+          if (active.isEmpty)
+            const _Kosong('Belum ada pesanan aktif.')
+          else
+            Card(
+              child: Column(
+                children: [
+                  for (final (i, order) in active.take(4).indexed) ...[
+                    if (i > 0) const Divider(height: 1, indent: 66),
+                    OrderPreview(order: order),
+                  ],
+                ],
+              ),
+            ),
+        ] else if (tab == 1) ...[
+          _section('Pembelian per jasa', _pembelianPerJasa(data)),
+          const SizedBox(height: 18),
+          _section('Sebaran rating', _sebaranRating(data)),
+        ] else
+          _section('Ulasan terbaru', _ulasanTerbaru(store, data)),
+      ],
+    );
+  }
+
+  Widget _section(String title, Widget content) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 16),
+      content,
+    ],
+  );
+
+  Widget _metric(String label, String value) => Column(
+    children: [
+      Text(
+        value,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      ),
+      Text(
+        label,
+        style: const TextStyle(color: AppColors.inkSoft, fontSize: 13),
+      ),
+    ],
+  );
+
+  Widget _summary(StatistikPenyedia data, List<Pesanan> orders) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      color: AppColors.ink,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Total pendapatan', style: TextStyle(color: Colors.white70)),
+        Text(
+          formatRupiah(data.pendapatan),
+          style: const TextStyle(
+            fontSize: 30,
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (orders.isNotEmpty) ...[const SizedBox(height: 18), _chart(orders)],
+      ],
+    ),
+  );
+
+  Widget _chart(List<Pesanan> orders) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final end = orders.first.tanggal.toLocal();
+    final period = List.generate(
+      6,
+      (i) => DateTime(end.year, end.month - 5 + i),
+    );
+    final counts = period
+        .map(
+          (month) => orders.where((order) {
+            final time = order.tanggal.toLocal();
+            return time.year == month.year && time.month == month.month;
+          }).length,
+        )
+        .toList();
+    final maximum = counts.reduce((a, b) => a > b ? a : b);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Pesanan masuk hingga ${months[end.month - 1]} ${end.year}',
+          style: const TextStyle(fontSize: 12, color: Colors.white70),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final (i, count) in counts.indexed)
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      '$count',
+                      style: const TextStyle(fontSize: 12, color: Colors.white),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      height: count == 0 ? 1 : 52 * count / maximum,
+                      width: 22,
+                      decoration: BoxDecoration(
+                        color: count == 0
+                            ? Colors.white24
+                            : i == 5
+                            ? AppColors.primary
+                            : const Color(0xFF94AFFF),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      months[period[i].month - 1],
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _pembelianPerJasa(StatistikPenyedia data) {
     if (data.perJasa.isEmpty) {

@@ -5,6 +5,7 @@ import '../../../core/data/demo_store.dart';
 import '../../../core/models/pengguna.dart';
 import '../../../core/widgets/danger_button.dart';
 import '../../../core/widgets/demo_ui.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../../core/theme/app_colors.dart';
 import 'admin_form_akun_page.dart';
 
@@ -60,7 +61,7 @@ class _AdminAkunPageState extends State<AdminAkunPage> {
                     const SizedBox(height: 8),
                     Text('Role: ${current.role} | ${current.status}'),
                     const SizedBox(height: 8),
-                    Text('Saldo demo: Rp ${current.saldo}'),
+                    Text('Saldo: ${formatRupiah(current.saldo)}'),
                     const SizedBox(height: 32),
                     if (bisaUbah) ...[
                       FilledButton(

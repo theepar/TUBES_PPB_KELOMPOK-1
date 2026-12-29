@@ -1,3 +1,5 @@
+import '../../../core/widgets/province_picker.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/data/demo_store.dart';
@@ -49,158 +51,211 @@ class _AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
+            constraints: const BoxConstraints(maxWidth: 400),
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(
+                MediaQuery.sizeOf(context).width < 300 ? 12 : 20,
+              ),
               children: [
-                const Center(child: SewaSkillLogo()),
-                const SizedBox(height: 16),
-                const Text(
-                  'SewaSkill',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Temukan teman ahli untuk ide berikutnya.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.cardInset),
-                    child: Form(
-                      key: _form,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _register ? 'Buat akun' : 'Masuk ke akunmu',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          if (_register) ...[
-                            TextFormField(
-                              key: const ValueKey('auth-nama'),
-                              decoration: const InputDecoration(
-                                labelText: 'Nama',
-                              ),
-                              onChanged: (v) => _nama = v,
-                              validator: _wajib,
-                            ),
-                            const SizedBox(height: AppSpacing.fieldGap),
-                            TextFormField(
-                              key: const ValueKey('auth-lokasi'),
-                              decoration: const InputDecoration(
-                                labelText: 'Lokasi',
-                              ),
-                              onChanged: (v) => _lokasi = v,
-                              validator: _wajib,
-                            ),
-                            const SizedBox(height: AppSpacing.fieldGap),
-                          ],
-                          TextFormField(
-                            key: const ValueKey('auth-email'),
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'Email',
-                            ),
-                            onChanged: (v) => _email = v,
-                            validator: Validators.email,
-                          ),
-                          const SizedBox(height: AppSpacing.fieldGap),
-                          TextFormField(
-                            key: const ValueKey('auth-password'),
-                            obscureText: !_lihatPassword,
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              suffixIcon: IconButton(
-                                tooltip: 'Lihat password',
-                                icon: Icon(
-                                  _lihatPassword
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                ),
-                                onPressed: () => setState(
-                                  () => _lihatPassword = !_lihatPassword,
-                                ),
-                              ),
-                            ),
-                            onChanged: (v) => _password = v,
-                            validator: Validators.password,
-                          ),
-                          const SizedBox(height: 20),
-                          FilledButton(
-                            onPressed: _memuat ? null : _masuk,
-                            child: _memuat
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(_register ? 'Daftar' : 'Masuk'),
-                          ),
-                          const SizedBox(height: AppSpacing.actionGap),
-                          TextButton(
-                            onPressed: () => setState(() {
-                              _register = !_register;
-                              _form.currentState?.reset();
-                            }),
-                            child: Text(
-                              _register
-                                  ? 'Sudah punya akun? Masuk'
-                                  : 'Belum punya akun? Daftar',
-                            ),
-                          ),
-                        ],
+                const Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SewaSkillLogo(size: 32),
+
+                    Text(
+                      'SewaSkill',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Coba akun demo',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final akun in const [
-                      ('pencari', 'Pembeli'),
-                      ('penyedia', 'Penjual'),
-                      ('admin', 'Admin'),
-                    ])
-                      OutlinedButton(
-                        onPressed: _memuat ? null : () => _masukDemo(akun.$1),
-                        child: Text('Demo ${akun.$2}'),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Terhubung ke backend SewaSkill.\nPassword akun contoh: demo123',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
-                ),
+                const SizedBox(height: 32),
+                _kartuForm(),
+                const SizedBox(height: 24),
+                _demo(),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _kartuForm() {
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _register ? 'Buat akun' : 'Masuk',
+            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Cari jasa atau kelola pesananmu.',
+            style: TextStyle(color: AppColors.inkSoft),
+          ),
+          const SizedBox(height: 24),
+          if (_register) ...[
+            TextFormField(
+              key: const ValueKey('auth-nama'),
+              decoration: const InputDecoration(labelText: 'Nama'),
+              onChanged: (v) => _nama = v,
+              validator: _wajib,
+            ),
+            const SizedBox(height: AppSpacing.fieldGap),
+            ProvinceField(
+              key: const ValueKey('auth-lokasi'),
+              onChanged: (v) => _lokasi = v,
+            ),
+            const SizedBox(height: AppSpacing.fieldGap),
+          ],
+          TextFormField(
+            key: const ValueKey('auth-email'),
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email'),
+            onChanged: (v) => _email = v,
+            validator: Validators.email,
+          ),
+          const SizedBox(height: AppSpacing.fieldGap),
+          TextFormField(
+            key: const ValueKey('auth-password'),
+            obscureText: !_lihatPassword,
+            decoration: InputDecoration(
+              labelText: 'Kata sandi',
+              suffixIcon: IconButton(
+                tooltip: _lihatPassword
+                    ? 'Sembunyikan kata sandi'
+                    : 'Lihat kata sandi',
+                icon: Icon(
+                  _lihatPassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _lihatPassword = !_lihatPassword),
+              ),
+            ),
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _masuk(),
+            onChanged: (v) => _password = v,
+            validator: Validators.password,
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _memuat ? null : _masuk,
+            child: _memuat
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(_register ? 'Daftar' : 'Masuk'),
+          ),
+          const SizedBox(height: AppSpacing.actionGap),
+          TextButton(
+            onPressed: () => setState(() {
+              _register = !_register;
+              _lihatPassword = false;
+              _form.currentState?.reset();
+            }),
+            child: Text(
+              _register
+                  ? 'Sudah punya akun? Masuk'
+                  : 'Belum punya akun? Daftar',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _demo() {
+    const roles = [
+      ('pencari', 'Pembeli', Icons.person_outline_rounded),
+      ('penyedia', 'Penjual', Icons.storefront_outlined),
+      ('admin', 'Admin', Icons.shield_outlined),
+    ];
+    return Column(
+      children: [
+        const Row(
+          children: [
+            Expanded(child: Divider(color: AppColors.track)),
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 2),
+                child: Text(
+                  'Coba akun demo',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: AppColors.inkSoft,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: Divider(color: AppColors.track)),
+          ],
+        ),
+        const SizedBox(height: 18),
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final stacked =
+                bounds.maxWidth < MediaQuery.textScalerOf(context).scale(240);
+            final width = stacked
+                ? bounds.maxWidth
+                : (bounds.maxWidth - 20) / 3;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final (role, label, icon) in roles)
+                  SizedBox(
+                    width: width,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        foregroundColor: const Color(0xFF07166E),
+                        backgroundColor: const Color(0xFFE1EBFF),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                          horizontal: 4,
+                        ),
+                      ),
+                      onPressed: _memuat ? null : () => _masukDemo(role),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 26, color: const Color(0xFF102ED2)),
+                          const SizedBox(height: 4),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 15),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

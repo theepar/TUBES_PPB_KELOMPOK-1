@@ -1,3 +1,5 @@
+import '../../../core/widgets/province_picker.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/data/demo_store.dart';
@@ -100,11 +102,10 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
                     validator: _edit ? null : Validators.email,
                   ),
                   const SizedBox(height: 20),
-                  TextFormField(
+                  ProvinceField(
                     key: const ValueKey('akun-lokasi'),
-                    controller: _lokasi,
-                    decoration: const InputDecoration(labelText: 'Lokasi'),
-                    validator: (v) => _wajib(v, 'Lokasi'),
+                    initial: _lokasi.text,
+                    onChanged: (v) => _lokasi.text = v,
                   ),
                   if (!_edit) ...[
                     const SizedBox(height: 20),

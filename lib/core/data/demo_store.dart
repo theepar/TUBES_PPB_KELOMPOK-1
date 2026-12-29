@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../location/province.dart';
 import '../models/paket_jasa.dart';
 import '../models/pengguna.dart';
 import '../models/pesanan.dart';
@@ -62,6 +63,17 @@ class DemoStore extends ChangeNotifier {
   String namaUser(String id) =>
       users.where((u) => u.id == id).firstOrNull?.nama ?? 'Pengguna';
 
+  String _province = allProvinces;
+  String get province => _province;
+
+  void filterProvince(String value) {
+    if (value != allProvinces && provinceOf(value) != value) {
+      throw ArgumentError.value(value);
+    }
+    _province = value;
+    refresh();
+  }
+
   void refresh() => notifyListeners();
 
   void _catatPengguna(Pengguna user, {bool ringkas = false}) {
@@ -96,6 +108,7 @@ class DemoStore extends ChangeNotifier {
   void _kosongkan() {
     _api.simpanToken(null);
     _pengguna = null;
+    _province = allProvinces;
     _statistik = const StatistikPenyedia();
     users.clear();
     orders.clear();
@@ -145,7 +158,8 @@ class DemoStore extends ChangeNotifier {
         _api.get('/users/me/recent'),
         _api.get('/payments/config'),
         if (saya.role == 'penyedia') _api.daftar('/users/me/services'),
-        if (saya.role == 'penyedia') _api.daftar('/orders', query: {'view': 'incoming'}),
+        if (saya.role == 'penyedia')
+          _api.daftar('/orders', query: {'view': 'incoming'}),
         if (saya.role == 'penyedia') _api.get('/dashboard/provider'),
       ]);
       final ids = <String>{};
@@ -159,7 +173,9 @@ class DemoStore extends ChangeNotifier {
       }
       final dilihatOrder = <String>{};
       for (final row in dasar[2] as List<Map<String, dynamic>>) {
-        if (dilihatOrder.add('${row['id']}')) pesanan.add(Pesanan.fromJson(row));
+        if (dilihatOrder.add('${row['id']}')) {
+          pesanan.add(Pesanan.fromJson(row));
+        }
         dikenal.addAll([row['buyer'], row['seller']]);
       }
       for (final row in (dasar[3] as List? ?? const [])) {
@@ -182,8 +198,13 @@ class DemoStore extends ChangeNotifier {
           }
           dikenal.addAll([row['buyer'], row['seller']]);
         }
-        if (dasar[7] is Map) {
-          statistik = _bacaStatistik(Map<String, dynamic>.from(dasar[7] as Map));
+        if (dasar[7] is! Map) {
+          throw const ApiException('Data penjualan tidak tersedia.');
+        }
+        final dashboard = Map<String, dynamic>.from(dasar[7] as Map);
+        statistik = _bacaStatistik(dashboard);
+        for (final review in dashboard['latestReviews'] as List? ?? const []) {
+          dikenal.add(review['user']);
         }
       }
     }
@@ -216,6 +237,11 @@ class DemoStore extends ChangeNotifier {
   }
 
   StatistikPenyedia _bacaStatistik(Map<String, dynamic> data) {
+    for (final key in ['purchaseCount', 'revenue', 'rating', 'reviewCount']) {
+      if (data[key] is! num) {
+        throw const ApiException('Ringkasan penjualan tidak lengkap.');
+      }
+    }
     final sebaran = List<int>.filled(5, 0);
     for (final row in (data['distribution'] as List? ?? const [])) {
       final bintang = (row['rating'] as num).toInt().clamp(1, 5);
@@ -229,7 +255,6 @@ class DemoStore extends ChangeNotifier {
     for (final row in (data['latestReviews'] as List? ?? const [])) {
       final map = Map<String, dynamic>.from(row as Map);
       ulasan.add(Ulasan.fromJson(map));
-      _catatDariJson(map['user']);
     }
     final jasa = <StatistikJasa>[];
     for (final row in (data['services'] as List? ?? const [])) {
@@ -251,7 +276,9 @@ class DemoStore extends ChangeNotifier {
       reviews.where((r) => r.talentId == id).toList();
 
   Future<void> muatUlasan(String talentId) async {
-    final rows = await _api.daftar('/services/${Uri.encodeComponent(talentId)}/reviews');
+    final rows = await _api.daftar(
+      '/services/${Uri.encodeComponent(talentId)}/reviews',
+    );
     reviews.removeWhere((r) => r.talentId == talentId);
     for (final row in rows) {
       reviews.add(Ulasan.fromJson(row));
