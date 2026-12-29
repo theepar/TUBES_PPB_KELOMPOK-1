@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../app/widgets/navbar.dart';
 import 'admin_dashboard_page.dart';
 import 'admin_akun_page.dart';
 import 'admin_postingan_page.dart';
@@ -14,6 +14,7 @@ class AdminShellPage extends StatefulWidget {
 
 class _AdminShellPageState extends State<AdminShellPage> {
   int _index = 0;
+  int _logRequest = 0;
   void _pilih(int index) => setState(() => _index = index);
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -24,48 +25,24 @@ class _AdminShellPageState extends State<AdminShellPage> {
           onAkun: () => _pilih(1),
           onPostingan: () => _pilih(2),
           onKeamanan: () => _pilih(3),
+          onLogs: () => setState(() {
+            _index = 3;
+            _logRequest++;
+          }),
         ),
         const AdminAkunPage(),
         const AdminPostinganPage(),
-        AdminKeamananPage(onAccounts: () => _pilih(1)),
+        AdminKeamananPage(
+          onAccounts: () => _pilih(1),
+          key: ValueKey(_logRequest),
+          showLogs: _logRequest > 0,
+        ),
       ],
     ),
-    bottomNavigationBar: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: _pilih,
-            backgroundColor: Colors.white,
-            indicatorColor: AppColors.primary.withValues(alpha: 0.12),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: 'Ringkasan',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.people_outline),
-                selectedIcon: Icon(Icons.people),
-                label: 'Akun',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.article_outlined),
-                selectedIcon: Icon(Icons.article),
-                label: 'Postingan',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.shield_outlined),
-                selectedIcon: Icon(Icons.shield),
-                label: 'Keamanan',
-              ),
-            ],
-          ),
-        ),
-      ),
+    bottomNavigationBar: Navbar(
+      admin: true,
+      selectedIndex: _index,
+      onDestinationSelected: _pilih,
     ),
   );
 }
