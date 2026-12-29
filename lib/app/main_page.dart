@@ -49,7 +49,11 @@ class _MainPageState extends State<MainPage> {
       const KatalogPage(),
       const RiwayatOrderPage(),
       const FavoritPage(),
-      ProfilPage(pengguna: pengguna),
+      ProfilPage(
+        pengguna: pengguna,
+        onOrders: () => _onItemTapped(2),
+        onFavorites: () => _onItemTapped(3),
+      ),
     ];
 
     return Scaffold(

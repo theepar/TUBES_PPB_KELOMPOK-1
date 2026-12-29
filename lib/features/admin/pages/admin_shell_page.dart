@@ -27,7 +27,7 @@ class _AdminShellPageState extends State<AdminShellPage> {
         ),
         const AdminAkunPage(),
         const AdminPostinganPage(),
-        const AdminKeamananPage(),
+        AdminKeamananPage(onAccounts: () => _pilih(1)),
       ],
     ),
     bottomNavigationBar: SafeArea(
