@@ -1,3 +1,5 @@
+import '../../../core/widgets/province_picker.dart';
+import '../../../core/location/province.dart';
 import '../../../app/app_route.dart';
 
 import 'package:flutter/material.dart';
@@ -22,13 +24,13 @@ class KatalogPage extends StatefulWidget {
 
 class _KatalogPageState extends State<KatalogPage> {
   String _kata = '';
-  String _daerah = 'semua';
+  String get _daerah => DemoStore.instance.province;
   String _urut = 'rekomendasi';
   int? _minimum;
   int? _maksimum;
 
   int get _jumlahFilter =>
-      (_daerah == 'semua' ? 0 : 1) +
+      (_daerah == allProvinces ? 0 : 1) +
       (_minimum == null && _maksimum == null ? 0 : 1) +
       (_urut == 'rekomendasi' ? 0 : 1);
 
@@ -38,9 +40,7 @@ class _KatalogPageState extends State<KatalogPage> {
       if (!t.tampil && t.ownerId != DemoStore.instance.pengguna?.id) {
         return false;
       }
-      if (_daerah != 'semua' &&
-          t.lokasi.split(',').first.trim().toLowerCase() !=
-              _daerah.toLowerCase()) {
+      if (_daerah != allProvinces && provinceOf(t.lokasi) != _daerah) {
         return false;
       }
       if (_minimum != null && t.hargaMulai < _minimum!) return false;
@@ -70,20 +70,6 @@ class _KatalogPageState extends State<KatalogPage> {
     var minimum = _minimum?.toString() ?? '';
     var maksimum = _maksimum?.toString() ?? '';
     final form = GlobalKey<FormState>();
-    final kota =
-        daftarTalent
-            .where(
-              (t) => t.tampil || t.ownerId == DemoStore.instance.pengguna?.id,
-            )
-            .map((t) => t.lokasi.split(',').first.trim())
-            .toSet()
-            .toList()
-          ..sort();
-    final daerahOptions = {
-      'semua': 'Semua daerah',
-      for (final item in kota) item: item,
-    };
-    if (!daerahOptions.containsKey(daerah)) daerahOptions[daerah] = daerah;
     await showDialog<void>(
       animationStyle: AnimationStyle.noAnimation,
       context: context,
@@ -106,12 +92,22 @@ class _KatalogPageState extends State<KatalogPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppSelectField(
+                    ListTile(
                       key: const ValueKey('filter-daerah'),
-                      label: 'Daerah',
-                      value: daerah,
-                      options: daerahOptions,
-                      onChanged: (v) => setDialogState(() => daerah = v),
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Provinsi'),
+                      subtitle: Text(daerah),
+                      trailing: const Icon(Icons.expand_more),
+                      onTap: () async {
+                        final choice = await chooseProvince(
+                          context,
+                          current: daerah,
+                          filter: true,
+                        );
+                        if (choice != null && context.mounted) {
+                          setDialogState(() => daerah = choice);
+                        }
+                      },
                     ),
                     const SizedBox(height: 24),
                     const Text(
@@ -192,7 +188,7 @@ class _KatalogPageState extends State<KatalogPage> {
                   child: OutlinedButton(
                     onPressed: () {
                       setState(() {
-                        _daerah = 'semua';
+                        DemoStore.instance.filterProvince(allProvinces);
                         _minimum = null;
                         _maksimum = null;
                         _urut = 'rekomendasi';
@@ -208,7 +204,7 @@ class _KatalogPageState extends State<KatalogPage> {
                     onPressed: () {
                       if (!form.currentState!.validate()) return;
                       setState(() {
-                        _daerah = daerah;
+                        DemoStore.instance.filterProvince(daerah);
                         _urut = urut;
                         _minimum = int.tryParse(minimum.trim());
                         _maksimum = int.tryParse(maksimum.trim());
@@ -234,10 +230,7 @@ class _KatalogPageState extends State<KatalogPage> {
           aksi: 'Hapus',
         ) &&
         mounted) {
-      await jalankanAksi(
-        context,
-        () => DemoStore.instance.hapusTalent(talent),
-      );
+      await jalankanAksi(context, () => DemoStore.instance.hapusTalent(talent));
     }
   }
 
@@ -272,6 +265,22 @@ class _KatalogPageState extends State<KatalogPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.location_on_outlined),
+            title: Text(_daerah),
+            trailing: const Icon(Icons.expand_more),
+            onTap: () async {
+              final choice = await chooseProvince(
+                context,
+                current: _daerah,
+                filter: true,
+              );
+              if (choice != null && context.mounted) {
+                DemoStore.instance.filterProvince(choice);
+              }
+            },
+          ),
           TextField(
             onChanged: (v) => setState(() => _kata = v),
             decoration: const InputDecoration(
@@ -305,7 +314,7 @@ class _KatalogPageState extends State<KatalogPage> {
             const SizedBox(height: 12),
             Text(
               [
-                if (_daerah != 'semua') _daerah,
+                if (_daerah != allProvinces) _daerah,
                 if (_minimum != null) 'Mulai Rp $_minimum',
                 if (_maksimum != null) 'Maks. Rp $_maksimum',
                 if (_urut != 'rekomendasi')

@@ -1,3 +1,4 @@
+import '../location/province.dart';
 import 'paket_jasa.dart';
 
 class Talent {
@@ -47,8 +48,11 @@ class Talent {
       ownerId: '${json['ownerId'] ?? owner?['id'] ?? ''}',
       nama: rawNama.isEmpty ? 'Penyedia' : rawNama,
       bidang: '${json['title'] ?? ''}',
-      lokasi: '${json['location'] ?? owner?['location'] ?? ''}',
-      tampil: (json['available'] as bool?) ?? !((json['hidden'] as bool?) ?? false),
+      lokasi:
+          provinceOf('${json['location'] ?? owner?['location'] ?? ''}') ??
+          '${json['location'] ?? owner?['location'] ?? ''}',
+      tampil:
+          (json['available'] as bool?) ?? !((json['hidden'] as bool?) ?? false),
       paketLayanan: ((json['packages'] as List?) ?? const [])
           .map((p) => PaketJasa.fromJson(Map<String, dynamic>.from(p as Map)))
           .toList(),
@@ -56,8 +60,9 @@ class Talent {
       jumlahUlasan: (json['reviewCount'] as num?)?.toInt() ?? 0,
       jumlahOrder: (json['purchaseCount'] as num?)?.toInt() ?? 0,
       deskripsi: '${json['description'] ?? ''}',
-      portfolioUrl:
-          (rawPortfolio == null || rawPortfolio.isEmpty) ? null : rawPortfolio,
+      portfolioUrl: (rawPortfolio == null || rawPortfolio.isEmpty)
+          ? null
+          : rawPortfolio,
       image: '${json['image'] ?? ''}',
       category: rawCategory.isEmpty ? 'desain' : rawCategory,
       days: (json['days'] as num?)?.toInt() ?? 3,

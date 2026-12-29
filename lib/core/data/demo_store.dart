@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../location/province.dart';
 import '../models/paket_jasa.dart';
 import '../models/pengguna.dart';
 import '../models/pesanan.dart';
@@ -62,6 +63,17 @@ class DemoStore extends ChangeNotifier {
   String namaUser(String id) =>
       users.where((u) => u.id == id).firstOrNull?.nama ?? 'Pengguna';
 
+  String _province = allProvinces;
+  String get province => _province;
+
+  void filterProvince(String value) {
+    if (value != allProvinces && provinceOf(value) != value) {
+      throw ArgumentError.value(value);
+    }
+    _province = value;
+    refresh();
+  }
+
   void refresh() => notifyListeners();
 
   void _catatPengguna(Pengguna user, {bool ringkas = false}) {
@@ -96,6 +108,7 @@ class DemoStore extends ChangeNotifier {
   void _kosongkan() {
     _api.simpanToken(null);
     _pengguna = null;
+    _province = allProvinces;
     _statistik = const StatistikPenyedia();
     users.clear();
     orders.clear();
