@@ -44,14 +44,24 @@ extension DemoStoreSesi on DemoStore {
     if (token == null || token.isEmpty) {
       throw const ApiException('Token registrasi tidak diterima dari server.');
     }
-    await _startSession(token, data);
+    try {
+      await _startSession(token, data);
+    } on ApiException {
+      throw const ApiException(
+        'Akun sudah dibuat, tetapi datanya belum bisa dimuat. Masuk dengan email dan kata sandimu.',
+      );
+    }
   }
 
   Future<void> _startSession(String token, Map<String, dynamic> data) async {
     _api.simpanToken(token);
     try {
       _pengguna = Pengguna.fromJson(data);
-      await muat();
+      try {
+        await muat();
+      } on ApiException {
+        await muat();
+      }
     } catch (_) {
       _kosongkan();
       rethrow;
@@ -59,13 +69,16 @@ extension DemoStoreSesi on DemoStore {
   }
 
   Future<void> logout() async {
+    _sedangKeluar = true;
     try {
       if (_api.punyaToken) {
-        await _api.post('/auth/logout');
+        // The local session ends in any case, so do not wait long.
+        await _api.post('/auth/logout').timeout(const Duration(seconds: 5));
       }
     } catch (_) {
       // Tetap bersihkan sesi lokal walau token sudah kedaluwarsa/dicabut.
     } finally {
+      _sedangKeluar = false;
       _kosongkan();
       refresh();
     }

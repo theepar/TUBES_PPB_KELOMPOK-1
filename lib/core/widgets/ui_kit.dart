@@ -11,6 +11,12 @@ String formatRupiah(int nilai) {
   return '${nilai < 0 ? '-' : ''}Rp $angka';
 }
 
+/// Formats a date as "29/12/2026" in the time zone of the device.
+String formatTanggal(DateTime waktu) {
+  final lokal = waktu.toLocal();
+  return '${lokal.day}/${lokal.month}/${lokal.year}';
+}
+
 /// Lays out children in as many equal columns as the width allows.
 class ResponsiveGrid extends StatelessWidget {
   final double minItemWidth;
@@ -44,6 +50,12 @@ class ResponsiveGrid extends StatelessWidget {
   );
 }
 
+/// First character of a name, also when that is an emoji.
+String hurufAwal(String nama) {
+  final teks = nama.trim();
+  return teks.isEmpty ? '?' : teks.characters.first.toUpperCase();
+}
+
 /// Circle with the first letter of a name.
 class InitialAvatar extends StatelessWidget {
   final String nama;
@@ -65,7 +77,7 @@ class InitialAvatar extends StatelessWidget {
     backgroundColor: background,
     foregroundColor: foreground,
     child: Text(
-      nama.isEmpty ? '?' : nama[0].toUpperCase(),
+      hurufAwal(nama),
       style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.bold),
     ),
   );

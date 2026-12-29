@@ -1,5 +1,14 @@
 part of 'demo_store.dart';
 
+/// The server reads a note such as "Link: https://..." as an unknown URL type
+/// and rejects it. A leading dash keeps it plain text.
+String _catatanHasil(String hasil) {
+  final teks = hasil.trim();
+  final sepertiUrl = RegExp(r'^[a-z][a-z\d+.-]*:', caseSensitive: false);
+  final web = RegExp(r'^https?://\S+$', caseSensitive: false);
+  return sepertiUrl.hasMatch(teks) && !web.hasMatch(teks) ? '- $teks' : teks;
+}
+
 extension DemoStorePesanan on DemoStore {
   Future<String> cekPembayaran(Pesanan order) async {
     if (!isAdmin &&
@@ -7,10 +16,16 @@ extension DemoStorePesanan on DemoStore {
         order.sellerId != _pengguna?.id) {
       throw StateError('Pesanan bukan milik akun ini');
     }
-    if (order.buyerId == _pengguna?.id &&
+    String? midtrans;
+    // The server lets only a pencari ask Midtrans for the status.
+    if (isPencari &&
+        order.buyerId == _pengguna?.id &&
         order.status == 'menunggu_pembayaran') {
       try {
-        await _api.post('/payments/orders/${Uri.encodeComponent(order.id)}/sync');
+        final hasil = await _api.post(
+          '/payments/orders/${Uri.encodeComponent(order.id)}/sync',
+        );
+        if (hasil is Map) midtrans = hasil['paymentStatus'] as String?;
       } on ApiException catch (e) {
         if (e.status != 404) rethrow;
       }
@@ -18,7 +33,7 @@ extension DemoStorePesanan on DemoStore {
     final res = await _api.get('/orders/${Uri.encodeComponent(order.id)}');
     if (res is Map) {
       order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
-      await _segarkanProfil();
+      await _muatSetelahSimpan(_segarkanProfil);
       refresh();
     }
     if ([
@@ -28,6 +43,10 @@ extension DemoStorePesanan on DemoStore {
       'selesai',
     ].contains(order.status)) {
       return 'dibayar';
+    }
+    if (order.status == 'menunggu_pembayaran' &&
+        ['deny', 'expire', 'cancel', 'failure'].contains(midtrans)) {
+      return 'pembayaran_ditutup';
     }
     return order.status;
   }
@@ -81,7 +100,7 @@ extension DemoStorePesanan on DemoStore {
     if (res is Map) {
       order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
     }
-    await _segarkanProfil();
+    await _muatSetelahSimpan(_segarkanProfil);
     refresh();
     return order;
   }
@@ -121,7 +140,7 @@ extension DemoStorePesanan on DemoStore {
     }
     final res = await _api.post(
       '/orders/${Uri.encodeComponent(order.id)}/delivery',
-      {'resultUrl': hasil.trim()},
+      {'resultUrl': _catatanHasil(hasil)},
     );
     if (res is Map) {
       order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
@@ -173,6 +192,7 @@ extension DemoStorePesanan on DemoStore {
     if (res is Map) {
       order.updateFrom(Pesanan.fromJson(Map<String, dynamic>.from(res)));
     }
-    await muat();
+    await _muatSetelahSimpan(muat);
+    refresh();
   }
 }

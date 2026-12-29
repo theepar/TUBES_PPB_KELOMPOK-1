@@ -48,8 +48,8 @@ Aplikasi terhubung langsung ke REST API SewaSkill dari repository [`TUBES_PENGWE
 # Android Emulator ke backend lokal port 3001
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api/v1
 
-# Chrome with a local backend configured for CORS
-flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1
+# Chrome with a local backend. Use localhost, because cookies need the same site
+flutter run -d chrome --web-port=5173 --dart-define=API_BASE_URL=http://localhost:3001/api/v1
 ```
 
 ### Jalankan aplikasi

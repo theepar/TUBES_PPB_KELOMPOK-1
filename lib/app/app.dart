@@ -10,13 +10,48 @@ import 'main_page.dart';
 import '../features/auth/pages/auth_page.dart';
 import '../core/data/demo_store.dart';
 import '../core/theme/app_colors.dart';
+import '../core/widgets/demo_ui.dart';
 
-class SewaSkillApp extends StatelessWidget {
+class SewaSkillApp extends StatefulWidget {
   const SewaSkillApp({super.key});
+
+  @override
+  State<SewaSkillApp> createState() => _SewaSkillAppState();
+}
+
+class _SewaSkillAppState extends State<SewaSkillApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+  late final AppLifecycleListener _siklus;
+
+  @override
+  void initState() {
+    super.initState();
+    final store = DemoStore.instance;
+    store.onSesiBerakhir = _kembaliKeLogin;
+    _siklus = AppLifecycleListener(onResume: store.segarkanOtomatis);
+  }
+
+  @override
+  void dispose() {
+    _siklus.dispose();
+    DemoStore.instance.onSesiBerakhir = null;
+    super.dispose();
+  }
+
+  void _kembaliKeLogin() {
+    final navigator = _navigator.currentState;
+    if (navigator == null) return;
+    navigator.popUntil((route) => route.isFirst);
+    final overlay = navigator.overlay;
+    if (overlay != null) {
+      tampilkanPesan(overlay, 'Sesi berakhir. Silakan masuk lagi.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigator,
       title: 'SewaSkill',
       scrollBehavior: const MaterialScrollBehavior().copyWith(
         dragDevices: {

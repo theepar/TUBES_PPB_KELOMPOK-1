@@ -33,10 +33,20 @@ extension DemoStoreKatalog on DemoStore {
     if (hapus) {
       await _api.delete('/admin/services/$encoded');
     } else {
-      await _api.patch('/admin/services/$encoded/moderation', {
-        'hidden': talent.tampil,
+      final res = await _api.patch('/admin/services/$encoded/moderation', {
+        'hidden': !talent.disembunyikan,
       });
+      final i = daftarTalent.indexWhere((t) => t.id == talent.id);
+      final hidden = res is Map ? res['hidden'] : null;
+      if (i >= 0 && hidden is bool) {
+        daftarTalent[i] = daftarTalent[i].copyWith(
+          disembunyikan: hidden,
+          tampil: !hidden,
+        );
+      }
     }
-    await muat();
+    if (hapus) daftarTalent.removeWhere((t) => t.id == talent.id);
+    await _muatSetelahSimpan(muat);
+    refresh();
   }
 }

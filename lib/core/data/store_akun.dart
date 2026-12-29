@@ -23,7 +23,8 @@ extension DemoStoreAkun on DemoStore {
     final warna = _pengguna != null ? _warnaAvatar[_pengguna!.id] : null;
     final baru = Pengguna.fromJson(data);
     _pengguna = warna == null ? baru : baru.copyWith(warnaAvatar: warna);
-    await muat();
+    await _muatSetelahSimpan(muat);
+    refresh();
   }
 
   Future<void> ubahAkun(
@@ -56,8 +57,15 @@ extension DemoStoreAkun on DemoStore {
       'status': ?status,
     };
     if (body.isEmpty) return;
-    await _api.patch('/admin/users/${Uri.encodeComponent(user.id)}', body);
-    await muat();
+    final res = await _api.patch(
+      '/admin/users/${Uri.encodeComponent(user.id)}',
+      body,
+    );
+    if (res is Map) {
+      _catatPengguna(Pengguna.fromJson(Map<String, dynamic>.from(res)));
+    }
+    await _muatSetelahSimpan(muat);
+    refresh();
   }
 
   Future<void> tambahAkun(
@@ -72,14 +80,14 @@ extension DemoStoreAkun on DemoStore {
     if (nama.trim().isEmpty || lokasi.trim().isEmpty) {
       throw StateError('Nama dan lokasi wajib diisi');
     }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(emailBersih)) {
+    if (!Validators.emailValid(emailBersih)) {
       throw StateError('Isi email yang valid');
     }
     if (password.length < 6) throw StateError('Password minimal 6 karakter');
     if (!['pencari', 'penyedia'].contains(role)) {
       throw StateError('Role tidak valid');
     }
-    await _api.post('/admin/users', {
+    final res = await _api.post('/admin/users', {
       'name': nama.trim(),
       'email': emailBersih,
       'password': password,
@@ -88,7 +96,11 @@ extension DemoStoreAkun on DemoStore {
       'status': 'aktif',
       'balance': 500000,
     });
-    await muat();
+    if (res is Map) {
+      _catatPengguna(Pengguna.fromJson(Map<String, dynamic>.from(res)));
+    }
+    await _muatSetelahSimpan(muat);
+    refresh();
   }
 
   Future<void> hapusAkun(Pengguna user) async {
@@ -99,7 +111,9 @@ extension DemoStoreAkun on DemoStore {
       throw StateError('Akun ini tidak bisa dihapus');
     }
     await _api.delete('/admin/users/${Uri.encodeComponent(user.id)}');
-    await muat();
+    users.removeWhere((u) => u.id == user.id);
+    await _muatSetelahSimpan(muat);
+    refresh();
   }
 
   Future<void> hapusAkunSendiri() async {
