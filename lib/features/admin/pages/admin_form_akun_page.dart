@@ -35,11 +35,8 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
     super.dispose();
   }
 
-  String? _wajib(String? value, String label) =>
-      value == null || value.trim().isEmpty ? '$label wajib diisi' : null;
-
   Future<void> _simpan() async {
-    if (_memuat || !_formKey.currentState!.validate()) return;
+    if (_memuat || !validasiForm(_formKey)) return;
     final store = DemoStore.instance;
     setState(() => _memuat = true);
     final berhasil = await jalankanAksi(context, () async {
@@ -47,7 +44,8 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
         await store.ubahAkun(
           widget.akun!,
           nama: _nama.text,
-          lokasi: _lokasi.text,
+          // Keep the stored city when the admin did not pick another province.
+          lokasi: _lokasi.text == widget.akun!.lokasi ? null : _lokasi.text,
         );
       } else {
         await store.tambahAkun(
@@ -90,7 +88,8 @@ class _AdminFormAkunPageState extends State<AdminFormAkunPage> {
                     key: const ValueKey('akun-nama'),
                     controller: _nama,
                     decoration: const InputDecoration(labelText: 'Nama'),
-                    validator: (v) => _wajib(v, 'Nama'),
+                    validator: (v) =>
+                        Validators.teks(v, 'Nama', min: 2, maks: 80),
                   ),
                   const SizedBox(height: 20),
                   TextFormField(

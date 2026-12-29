@@ -72,7 +72,9 @@ class _AdminPostinganPageState extends State<AdminPostinganPage> {
                         Text(
                           talent.tampil
                               ? 'Ditampilkan di katalog'
-                              : 'Disembunyikan dari katalog',
+                              : talent.disembunyikan
+                              ? 'Disembunyikan dari katalog'
+                              : 'Tidak tampil karena akun penyedianya tidak aktif',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 16),
@@ -91,7 +93,9 @@ class _AdminPostinganPageState extends State<AdminPostinganPage> {
                                 () => store.moderasiJasa(talent),
                               ),
                               child: Text(
-                                talent.tampil ? 'Sembunyikan' : 'Tampilkan',
+                                talent.disembunyikan
+                                    ? 'Tampilkan'
+                                    : 'Sembunyikan',
                               ),
                             ),
                             DangerButton(
