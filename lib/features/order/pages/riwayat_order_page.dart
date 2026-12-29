@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/demo_ui.dart';
 import '../../../core/widgets/choice_pill.dart';
 import '../../../core/data/demo_store.dart';
+import '../../../core/models/pesanan.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../../core/theme/app_colors.dart';
 import '../widgets/order_detail_sheet.dart';
 
@@ -15,6 +17,9 @@ class RiwayatOrderPage extends StatefulWidget {
 
 class _RiwayatOrderPageState extends State<RiwayatOrderPage> {
   late String _filter = widget.admin ? 'menunggu_admin' : 'semua';
+
+  // A provider can still have purchases made before the account changed role.
+  bool _pembelian = false;
   @override
   Widget build(BuildContext context) {
     final store = DemoStore.instance;
@@ -28,14 +33,15 @@ class _RiwayatOrderPageState extends State<RiwayatOrderPage> {
           if (widget.admin && !store.isAdmin) {
             return const Center(child: Text('Halaman khusus admin'));
           }
+          final id = store.pengguna?.id;
+          bool dibeli(Pesanan o) => o.buyerId == id && !o.disembunyikanBuyer;
+          final adaPembelian = store.isPenyedia && store.orders.any(dibeli);
+          final sebagaiPembeli =
+              store.isPencari || (_pembelian && adaPembelian);
           final orders = store.orders.where((o) {
             final milik =
-                widget.admin ||
-                (store.isPencari && o.buyerId == store.pengguna?.id) ||
-                (store.isPenyedia && o.sellerId == store.pengguna?.id);
-            return milik &&
-                !(store.isPencari && o.disembunyikanBuyer && !widget.admin) &&
-                (_filter == 'semua' || o.status == _filter);
+                widget.admin || (sebagaiPembeli ? dibeli(o) : o.sellerId == id);
+            return milik && (_filter == 'semua' || o.status == _filter);
           }).toList();
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -43,12 +49,32 @@ class _RiwayatOrderPageState extends State<RiwayatOrderPage> {
               Text(
                 widget.admin
                     ? 'Tinjau hasil pekerjaan dan keputusan pembeli.'
-                    : store.isPenyedia
-                    ? 'Pesanan masuk untuk jasamu.'
-                    : 'Pantau pesanan dan pembayaranmu.',
+                    : sebagaiPembeli
+                    ? 'Pantau pesanan dan pembayaranmu.'
+                    : 'Pesanan masuk untuk jasamu.',
                 style: const TextStyle(color: AppColors.inkSoft),
               ),
               const SizedBox(height: 16),
+              if (adaPembelian && !widget.admin) ...[
+                Row(
+                  children: [
+                    for (final (label, nilai) in const [
+                      ('Pesanan masuk', false),
+                      ('Pembelian saya', true),
+                    ]) ...[
+                      if (nilai) const SizedBox(width: 12),
+                      Expanded(
+                        child: ChoicePill(
+                          label: label,
+                          selected: _pembelian == nilai,
+                          onPressed: () => setState(() => _pembelian = nilai),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -104,7 +130,7 @@ class _RiwayatOrderPageState extends State<RiwayatOrderPage> {
                             style: const TextStyle(color: AppColors.primary),
                           ),
                           Text(
-                            '${order.tanggal.day}/${order.tanggal.month}/${order.tanggal.year}',
+                            formatTanggal(order.tanggal),
                             style: const TextStyle(
                               color: AppColors.inkSoft,
                               fontSize: 12,

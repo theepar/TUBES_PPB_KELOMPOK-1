@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/app_route.dart';
 import '../../../core/data/demo_store.dart';
@@ -10,6 +11,23 @@ import '../../../core/widgets/danger_button.dart';
 import '../../../core/widgets/demo_ui.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../pages/pembayaran_page.dart';
+
+/// Finds the first web address in a text, without the punctuation after it.
+String? urlPertama(String teks) {
+  final cocok = RegExp(
+    r'https?://\S+',
+    caseSensitive: false,
+  ).firstMatch(teks)?.group(0);
+  if (cocok == null) return null;
+  var url = cocok;
+  while (url.isNotEmpty) {
+    final akhir = url[url.length - 1];
+    final kurung = akhir == ')' && url.contains('(');
+    if (kurung || !'.,;:!?)]}>"\''.contains(akhir)) break;
+    url = url.substring(0, url.length - 1);
+  }
+  return url;
+}
 
 class OrderDetailSheet extends StatelessWidget {
   final Pesanan order;
@@ -48,6 +66,51 @@ class OrderDetailSheet extends StatelessWidget {
     ],
   );
 
+  /// Shows the delivered work, with buttons for the first web link in it.
+  Widget _hasil(BuildContext context) {
+    final url = urlPertama(order.hasil);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Hasil pekerjaan',
+          style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+        ),
+        const SizedBox(height: 8),
+        SelectableText(
+          order.hasil,
+          style: const TextStyle(
+            fontSize: 15,
+            height: 1.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (url != null)
+          Wrap(
+            spacing: 8,
+            children: [
+              TextButton.icon(
+                onPressed: () => jalankanAksi(
+                  context,
+                  () => DemoStore.instance.bukaUrl(url),
+                ),
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: const Text('Buka hasil'),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: url));
+                  if (context.mounted) pesanInfo(context, 'Link disalin.');
+                },
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Salin link'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _biaya(String label, String value, {bool total = false}) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -64,13 +127,16 @@ class OrderDetailSheet extends StatelessWidget {
       const SizedBox(width: 16),
       Expanded(
         flex: 2,
-        child: Text(
-          value,
-          textAlign: TextAlign.right,
-          style: TextStyle(
-            fontSize: total ? 20 : 15,
-            fontWeight: FontWeight.bold,
-            color: total ? AppColors.primary : AppColors.ink,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: total ? 20 : 15,
+              fontWeight: FontWeight.bold,
+              color: total ? AppColors.primary : AppColors.ink,
+            ),
           ),
         ),
       ),
@@ -93,7 +159,10 @@ class OrderDetailSheet extends StatelessWidget {
                   context,
                   AppRoute(builder: (_) => PembayaranPage(order: order)),
                 );
-                if (context.mounted) Navigator.pop(context);
+                // When the session ended, this sheet is already closed.
+                if (context.mounted && store.pengguna != null) {
+                  Navigator.pop(context);
+                }
               },
               child: const Text('Bayar sekarang'),
             ),
@@ -119,6 +188,8 @@ class OrderDetailSheet extends StatelessWidget {
                   'Kirim hasil pekerjaan (link / catatan)',
                   wajib: true,
                   minPanjang: 3,
+                  // A leading dash can be added before it is sent.
+                  maksPanjang: 3998,
                 );
                 if (hasil != null &&
                     context.mounted &&
@@ -319,7 +390,7 @@ class OrderDetailSheet extends StatelessWidget {
                               const SizedBox(height: 16),
                               _info(
                                 'Tanggal pembayaran',
-                                '${order.dibayarPada!.day}/${order.dibayarPada!.month}/${order.dibayarPada!.year}',
+                                formatTanggal(order.dibayarPada!),
                               ),
                             ],
                           ],
@@ -334,7 +405,7 @@ class OrderDetailSheet extends StatelessWidget {
                       ),
                       if (order.hasil.isNotEmpty) ...[
                         const SizedBox(height: 24),
-                        _info('Hasil pekerjaan', order.hasil),
+                        _hasil(context),
                       ],
                       if (order.keputusan.isNotEmpty) ...[
                         const SizedBox(height: 24),
