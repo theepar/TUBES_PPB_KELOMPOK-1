@@ -8,6 +8,7 @@ import '../../../core/models/pesanan.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/danger_button.dart';
 import '../../../core/widgets/demo_ui.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../pages/pembayaran_page.dart';
 
 class OrderDetailSheet extends StatelessWidget {
@@ -182,7 +183,7 @@ class OrderDetailSheet extends StatelessWidget {
               onPressed: () => _konfirmasiAksi(
                 context,
                 'Approve pesanan?',
-                'Saldo demo Rp ${order.harga} akan masuk ke penyedia.',
+                'Saldo ${formatRupiah(order.harga)} akan masuk ke penyedia.',
                 () => store.putuskanOrder(order, true),
               ),
               child: const Text('Approve'),
@@ -191,7 +192,7 @@ class OrderDetailSheet extends StatelessWidget {
               onPressed: () => _konfirmasiAksi(
                 context,
                 'Reject pesanan?',
-                'Saldo demo Rp ${order.total} akan dikembalikan ke pembeli.',
+                'Saldo ${formatRupiah(order.total)} akan dikembalikan ke pembeli.',
                 () => store.putuskanOrder(order, false),
               ),
               child: const Text('Reject / Refund'),
