@@ -371,26 +371,39 @@ class _BerandaPageState extends State<BerandaPage> {
     );
   }
 
-  Widget _cover(Talent talent) {
+  Widget _cover(Talent talent) => ClipRRect(
+    borderRadius: BorderRadius.circular(13),
+    child: _gambar(talent),
+  );
+
+  /// Shows the uploaded cover. Services without one use a bundled image of
+  /// their category, so the cover is never empty.
+  Widget _gambar(Talent talent) {
+    final kategori = gambarKategori.containsKey(talent.category)
+        ? talent.category
+        : 'desain';
+    final bawaan = Image.asset(
+      'assets/kategori/$kategori.webp',
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
     final uri = Uri.tryParse(talent.image);
     final url = uri == null
         ? null
         : Uri.parse(ApiClient.instance.baseUrl).resolveUri(uri);
-    Widget fallback() => Center(child: InitialAvatar(nama: talent.nama));
     if (talent.image.isEmpty ||
+        gambarKategori.containsValue(talent.image) ||
         url == null ||
         (url.scheme != 'https' && url.host != 'localhost')) {
-      return fallback();
+      return bawaan;
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(13),
-      child: Image.network(
-        url.toString(),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        errorBuilder: (context, error, stack) => fallback(),
-      ),
+    return Image.network(
+      url.toString(),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (context, error, stack) => bawaan,
     );
   }
 
