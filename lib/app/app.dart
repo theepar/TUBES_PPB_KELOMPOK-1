@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_spacing.dart';
 import '../features/admin/pages/admin_shell_page.dart';
@@ -28,6 +29,7 @@ class SewaSkillApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         scaffoldBackgroundColor: Colors.transparent,
+        splashFactory: InkRipple.splashFactory,
         iconTheme: const IconThemeData(color: AppColors.primary),
         fontFamily: 'Roboto',
         textTheme: const TextTheme(
@@ -40,7 +42,8 @@ class SewaSkillApp extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFE7E5E1)),
           ),
         ),
         listTileTheme: const ListTileThemeData(
@@ -55,7 +58,7 @@ class SewaSkillApp extends StatelessWidget {
             horizontal: 16,
             vertical: 16,
           ),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           errorMaxLines: 2,
           errorStyle: const TextStyle(fontSize: 12, height: 1.5),
           focusedBorder: OutlineInputBorder(
@@ -75,7 +78,7 @@ class SewaSkillApp extends StatelessWidget {
             borderSide: const BorderSide(color: AppColors.track),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: AppColors.track),
           ),
         ),
@@ -101,7 +104,9 @@ class SewaSkillApp extends StatelessWidget {
             minimumSize: const Size(0, AppSpacing.controlHeight),
             visualDensity: VisualDensity.standard,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            shape: const StadiumBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
         textButtonTheme: TextButtonThemeData(
@@ -125,7 +130,9 @@ class SewaSkillApp extends StatelessWidget {
                   fontFamily: 'Roboto',
                   fontWeight: FontWeight.bold,
                 ),
-                shape: const StadiumBorder(),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ).copyWith(
                 elevation: const WidgetStatePropertyAll(0),
                 shadowColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -140,6 +147,7 @@ class SewaSkillApp extends StatelessWidget {
           surface: Colors.white,
         ),
         appBarTheme: const AppBarTheme(
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
           backgroundColor: Colors.transparent,
           foregroundColor: AppColors.ink,
           elevation: 0,
@@ -147,19 +155,8 @@ class SewaSkillApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      builder: (context, child) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFC5E1FA),
-              AppColors.background,
-              AppColors.background,
-            ],
-            stops: [0, 0.55, 1],
-          ),
-        ),
+      builder: (context, child) => ColoredBox(
+        color: AppColors.background,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 960),
