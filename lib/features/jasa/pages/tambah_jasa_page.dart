@@ -4,6 +4,7 @@ import '../../../core/models/talent.dart';
 import '../../../core/models/paket_jasa.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/data/demo_store.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/demo_ui.dart';
 
 class TambahJasaPage extends StatefulWidget {
@@ -55,6 +56,9 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
       : widget.talent!.paketLayanan.map((p) => _PaketInput(paket: p)).toList();
   final List<_PaketInput> _paketDihapus = [];
   bool get _edit => widget.talent != null;
+  late final _hari = TextEditingController(
+    text: widget.talent?.days.toString(),
+  );
   late String _kategori = _normalisasiKategori(widget.talent?.category);
   bool _memuat = false;
 
@@ -63,6 +67,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
     _bidang.dispose();
     _deskripsi.dispose();
     _portfolio.dispose();
+    _hari.dispose();
     for (final input in _paket) {
       input.dispose();
     }
@@ -72,11 +77,8 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
     super.dispose();
   }
 
-  String? _wajib(String? value, String label) =>
-      value == null || value.trim().isEmpty ? '$label wajib diisi' : null;
-
   Future<void> _simpan() async {
-    if (_memuat || !_formKey.currentState!.validate()) return;
+    if (_memuat || !validasiForm(_formKey)) return;
     final store = DemoStore.instance;
     final pengguna = store.pengguna;
     if (!store.isPenyedia || pengguna == null) {
@@ -101,6 +103,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
             deskripsi: _deskripsi.text.trim(),
             paketLayanan: pilihan,
             category: _kategori,
+            days: int.parse(_hari.text.trim()),
             portfolioUrl: link.isEmpty ? null : link,
             hapusPortfolio: link.isEmpty,
           )
@@ -116,6 +119,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
             jumlahOrder: 0,
             deskripsi: _deskripsi.text.trim(),
             category: _kategori,
+            days: int.parse(_hari.text.trim()),
             portfolioUrl: link.isEmpty ? null : link,
           );
     setState(() => _memuat = true);
@@ -170,13 +174,8 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           labelText: 'Nama jasa',
                           hintText: 'Contoh: Tutor bahasa Inggris',
                         ),
-                        validator: (v) {
-                          final wajib = _wajib(v, 'Nama jasa');
-                          if (wajib != null) return wajib;
-                          return v!.trim().length < 3
-                              ? 'Nama jasa minimal 3 karakter'
-                              : null;
-                        },
+                        validator: (v) =>
+                            Validators.teks(v, 'Nama jasa', min: 3, maks: 160),
                       ),
                       const SizedBox(height: 20),
                       DropdownButtonFormField<String>(
@@ -243,11 +242,27 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           labelText: 'Deskripsi',
                           alignLabelWithHint: true,
                         ),
+                        validator: (v) => Validators.teks(
+                          v,
+                          'Deskripsi',
+                          min: 10,
+                          maks: 10000,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      TextFormField(
+                        key: const ValueKey('jasa-hari'),
+                        controller: _hari,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Lama pengerjaan',
+                          hintText: 'Contoh: 3',
+                          suffixText: 'hari kerja',
+                        ),
                         validator: (v) {
-                          final wajib = _wajib(v, 'Deskripsi');
-                          if (wajib != null) return wajib;
-                          return v!.trim().length < 10
-                              ? 'Deskripsi minimal 10 karakter'
+                          final hari = int.tryParse((v ?? '').trim());
+                          return hari == null || hari < 1 || hari > 365
+                              ? 'Isi angka 1 sampai 365'
                               : null;
                         },
                       ),
@@ -263,6 +278,9 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                         validator: (value) {
                           final text = (value ?? '').trim();
                           if (text.isEmpty) return null;
+                          if (text.length > 2000) {
+                            return 'Link maksimal 2000 karakter';
+                          }
                           if (RegExp(r'\s').hasMatch(text)) {
                             return 'Isi alamat http:// atau https:// yang valid';
                           }
@@ -347,8 +365,12 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                                     hintText: 'Contoh: Sesi 60 menit',
                                   ),
                                   validator: (value) {
-                                    final wajib = _wajib(value, 'Nama pilihan');
-                                    if (wajib != null) return wajib;
+                                    final batas = Validators.teks(
+                                      value,
+                                      'Nama pilihan',
+                                      maks: 100,
+                                    );
+                                    if (batas != null) return batas;
                                     return _paket
                                                 .where(
                                                   (p) =>
@@ -378,8 +400,11 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                                     final harga = int.tryParse(
                                       (value ?? '').trim(),
                                     );
-                                    return harga == null || harga <= 0
-                                        ? 'Harga harus angka lebih dari 0'
+                                    if (harga == null || harga <= 0) {
+                                      return 'Harga harus angka lebih dari 0';
+                                    }
+                                    return harga > 1000000000
+                                        ? 'Harga maksimal Rp 1.000.000.000'
                                         : null;
                                   },
                                 ),
@@ -388,7 +413,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           ),
                         ),
                       OutlinedButton.icon(
-                        onPressed: _memuat
+                        onPressed: _memuat || _paket.length >= 20
                             ? null
                             : () => setState(() => _paket.add(_PaketInput())),
                         icon: const Icon(Icons.add),
