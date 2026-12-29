@@ -48,36 +48,25 @@ Aplikasi terhubung langsung ke REST API SewaSkill dari repository [`TUBES_PENGWE
 # Android Emulator ke backend lokal port 3001
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3001/api/v1
 
-# Desktop / Chrome ke backend lokal port 3001
-flutter run -d windows --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1
+# Chrome with a local backend configured for CORS
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1
 ```
 
-### Jalankan dan ambil screenshot
+### Jalankan aplikasi
+
+Target aplikasi hanya Android, iOS, dan web.
 
 ```powershell
-flutter run --no-pub -d chrome
+flutter run --no-pub
 ```
 
-Jika dependency belum tersedia, jalankan `flutter pub get` terlebih dahulu. Pada Windows, pesan "Building with plugins requires symlink support" berarti Developer Mode Windows perlu diaktifkan. Opsi `--no-pub` dapat dipakai setelah dependency berhasil diunduh.
+Server live menolak login dari origin localhost. Untuk mencoba login di Chrome, pakai backend lokal lewat `API_BASE_URL`. Emulator dan perangkat Android dapat langsung memakai server live.
 
-Screenshot hasil pemeriksaan tersedia di `artifacts/screenshots/`. Folder ini tidak masuk Git. Untuk mengambil ulang lewat browser Brave khusus yang berjalan pada CDP `127.0.0.1:9222`, sajikan hasil build lalu jalankan script screenshot:
-
-```powershell
-flutter build web --no-pub
-python -m http.server 5178 --bind 127.0.0.1 --directory build/web
-```
-
-Di terminal lain:
-
-```powershell
-node scripts/capture-mobile.cjs
-```
-
-Script menunggu render Flutter sebelum mengambil screenshot viewport 390 x 844. Script menggunakan WebSocket bawaan Node.js 22+ dan tidak membutuhkan paket browser tambahan. Server screenshot hanya menyajikan build statis.
+Jika dependency belum tersedia, jalankan `flutter pub get` terlebih dahulu. Opsi `--no-pub` dapat dipakai setelah dependency berhasil diunduh.
 
 ## Halaman dan Fitur
 
-Seluruh fitur sudah tersinkronisasi dengan API backend SewaSkill (PostgreSQL + Prisma). Pembayaran mendukung simulasi saldo demo serta checkout **Midtrans Sandbox** yang dibuka melalui browser eksternal (`url_launcher`).
+Seluruh fitur sudah tersinkronisasi dengan API backend SewaSkill (PostgreSQL + Prisma). Pembayaran mendukung simulasi saldo serta checkout **Midtrans Sandbox** yang dibuka melalui browser eksternal (`url_launcher`).
 
 | Halaman | Fitur |
 |---|---|
@@ -87,7 +76,7 @@ Seluruh fitur sudah tersinkronisasi dengan API backend SewaSkill (PostgreSQL + P
 | Detail Jasa | Paket layanan, portfolio, komentar dan bintang, tambah/edit/hapus ulasan milik sendiri (`/services/:id/reviews`, `/reviews/:id`) |
 | Tambah/Edit Jasa | Nama jasa, kategori, lokasi profil, deskripsi, link portfolio, serta paket & harga (`POST/PATCH /services`) |
 | Order | Data pemesan, brief, pilihan paket/metode (`bca`, `gopay`, `dana`), biaya layanan 5% (`POST /orders`) |
-| Pembayaran | Simulasi pembayaran saldo demo berhasil/gagal (`POST /orders/:id/payment`), checkout Midtrans Sandbox (`POST /payments/orders/:id/checkout`), dan cek status/sync (`POST /payments/orders/:id/sync`) |
+| Pembayaran | Simulasi pembayaran saldo berhasil/gagal (`POST /orders/:id/payment`), checkout Midtrans Sandbox (`POST /payments/orders/:id/checkout`), dan cek status/sync (`POST /payments/orders/:id/sync`) |
 | Riwayat Order | Filter status, bayar ulang, batal, kirim hasil kerja, diterima/komplain, sembunyikan riwayat akhir (`/orders/:id/*`) |
 | Favorit | Daftar favorit dari API, hapus favorit dengan konfirmasi |
 | Profil | Edit nama/lokasi (`PATCH /users/me`), saldo, daftar menjadi penyedia, logout (`POST /auth/logout`), hapus akun |
@@ -98,7 +87,7 @@ Seluruh fitur sudah tersinkronisasi dengan API backend SewaSkill (PostgreSQL + P
 
 `main.dart` menjalankan `SewaSkillApp` dari `app/app.dart`. `SewaSkillApp` membuka login atau `MainPage` sesuai sesi. `MainPage` memegang navbar dan tab. Beranda merupakan salah satu tab, bukan pengatur seluruh aplikasi.
 
-Akun pencari dan penyedia memiliki lima tab: Beranda, Katalog, Riwayat, Favorit, Profil. Akun admin langsung masuk Panel Admin dengan tab Ringkasan, Akun, Postingan, dan Keamanan. Akun admin tidak memiliki beranda pelanggan, katalog, favorit, atau mode akun biasa. Peninjauan pesanan tersedia lewat **Tinjau pesanan** di Ringkasan admin.
+Akun pencari dan penyedia memiliki lima tab: Beranda, Katalog, Riwayat, Favorit, Profil. Akun admin langsung masuk Panel Admin dengan tab Beranda, Akun, Postingan, dan Profil. Akun admin tidak memiliki beranda pelanggan, katalog, favorit, atau mode akun biasa. Peninjauan pesanan tersedia lewat **Tinjau pesanan** di Beranda admin.
 
 ### Akun demo
 
@@ -114,10 +103,10 @@ Gunakan tombol akun demo pada halaman login untuk masuk langsung. Logout lalu ma
 
 ### Alur transaksi lengkap
 
-1. Masuk sebagai pencari. Pilih jasa, isi order, lalu selesaikan pembayaran (saldo demo atau Midtrans Sandbox).
+1. Masuk sebagai pencari. Pilih jasa, isi order, lalu selesaikan pembayaran (saldo atau Midtrans Sandbox).
 2. Masuk sebagai penyedia. Buka Riwayat dan pilih **Tandai selesai** dengan catatan/tautan hasil pada pesanan yang dibayar.
 3. Masuk kembali sebagai pencari. Pilih **Pekerjaan diterima** atau **Ajukan komplain**.
-4. Masuk sebagai admin, lalu pilih **Tinjau pesanan** di Ringkasan admin.
+4. Masuk sebagai admin, lalu pilih **Tinjau pesanan** di Beranda admin.
 5. Pilih **Approve** untuk meneruskan harga jasa ke saldo penyedia, atau **Reject / Refund** untuk mengembalikan total pembayaran termasuk biaya layanan ke saldo pembeli.
 
 ---
@@ -253,3 +242,9 @@ lib/
 Tidak ada tambahan layer MVVM atau paket state management eksternal (`ChangeNotifier` + `ApiClient`). Tautan portfolio dan checkout Midtrans dibuka melalui browser eksternal menggunakan `url_launcher`.
 
 Jalankan `flutter analyze` untuk memeriksa kode sebelum commit.
+
+### Filter provinsi
+
+Beranda pembeli dan Katalog menggunakan satu filter selama sesi berjalan. Buka pemilih provinsi untuk mendeteksi lokasi perangkat atau memilih wilayah lain. Izin lokasi bersifat opsional. Aplikasi mencocokkan titik dengan batas provinsi secara lokal. Filter tidak memperbarui profil. Saat menyimpan profil atau mendaftar, aplikasi mengirim nama provinsi melalui kolom `location`.
+
+Nama kota lama dipetakan dengan [data kabupaten dan kota](https://github.com/prodhokter/dataset-wilayah-indonesia). Batas wilayah memakai [Indonesia GeoJSON & TopoJSON Maps (38 Provinces)](https://github.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces) berlisensi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Peta yang disederhanakan dapat meleset di pesisir atau perbatasan. Lisensi lengkap tersedia di `assets/region-licenses.txt`.
