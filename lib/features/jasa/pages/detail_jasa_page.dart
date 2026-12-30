@@ -1,3 +1,4 @@
+import '../../../core/widgets/service_cover.dart';
 import '../../../app/app_route.dart';
 
 import 'package:flutter/material.dart';
@@ -253,20 +254,18 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
         centerTitle: true,
         actions: [
           if (t.tampil)
-          IconButton(
-            tooltip: store.favorit.contains(t.id)
-                ? 'Hapus favorit'
-                : 'Tambah favorit',
-            onPressed: () => jalankanAksi(
-              context,
-              () => store.toggleFavorit(t.id),
+            IconButton(
+              tooltip: store.favorit.contains(t.id)
+                  ? 'Hapus favorit'
+                  : 'Tambah favorit',
+              onPressed: () =>
+                  jalankanAksi(context, () => store.toggleFavorit(t.id)),
+              icon: Icon(
+                store.favorit.contains(t.id)
+                    ? Icons.favorite
+                    : Icons.favorite_border,
+              ),
             ),
-            icon: Icon(
-              store.favorit.contains(t.id)
-                  ? Icons.favorite
-                  : Icons.favorite_border,
-            ),
-          ),
         ],
       ),
       bottomNavigationBar: store.isPencari && t.tampil
@@ -288,6 +287,16 @@ class _DetailJasaPageState extends State<DetailJasaPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
+          if (ServiceCover.isCustom(t.image)) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: ServiceCover(category: t.category, image: t.image),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),

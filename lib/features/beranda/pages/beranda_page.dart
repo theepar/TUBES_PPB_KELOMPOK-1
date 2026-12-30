@@ -11,7 +11,7 @@ import '../../../core/data/talent_data.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/ui_kit.dart';
 import '../../jasa/pages/detail_jasa_page.dart';
-import '../../../core/network/api_client.dart';
+import '../../../core/widgets/service_cover.dart';
 import '../widgets/dashboard_penyedia.dart';
 
 class BerandaPage extends StatefulWidget {
@@ -373,39 +373,8 @@ class _BerandaPageState extends State<BerandaPage> {
 
   Widget _cover(Talent talent) => ClipRRect(
     borderRadius: BorderRadius.circular(13),
-    child: _gambar(talent),
+    child: ServiceCover(category: talent.category, image: talent.image),
   );
-
-  /// Shows the uploaded cover. Services without one use a bundled image of
-  /// their category, so the cover is never empty.
-  Widget _gambar(Talent talent) {
-    final kategori = gambarKategori.containsKey(talent.category)
-        ? talent.category
-        : 'desain';
-    final bawaan = Image.asset(
-      'assets/kategori/$kategori.webp',
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-    );
-    final uri = Uri.tryParse(talent.image);
-    final url = uri == null
-        ? null
-        : Uri.parse(ApiClient.instance.baseUrl).resolveUri(uri);
-    if (talent.image.isEmpty ||
-        gambarKategori.containsValue(talent.image) ||
-        url == null ||
-        (url.scheme != 'https' && url.host != 'localhost')) {
-      return bawaan;
-    }
-    return Image.network(
-      url.toString(),
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      errorBuilder: (context, error, stack) => bawaan,
-    );
-  }
 
   Widget _product(Talent talent) => Material(
     color: Colors.white,
