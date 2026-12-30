@@ -143,6 +143,7 @@ class ApiClient {
     String method,
     String path, {
     Object? body,
+    http.MultipartFile? file,
     Map<String, String>? query,
   }) async {
     var uri = Uri.parse(baseUrl + path);
@@ -173,8 +174,15 @@ class ApiClient {
           headers['X-CSRF-Token'] = csrf.token;
           if (csrf.cookie != null) headers['Cookie'] = csrf.cookie!;
         }
-        final req = http.Request(method, uri)..headers.addAll(headers);
-        if (encoded != null) req.body = encoded;
+        final http.BaseRequest req;
+        if (file != null) {
+          req = http.MultipartRequest(method, uri)..files.add(file);
+        } else {
+          final jsonRequest = http.Request(method, uri);
+          if (encoded != null) jsonRequest.body = encoded;
+          req = jsonRequest;
+        }
+        req.headers.addAll(headers);
         // The limit covers the whole answer, not only its headers.
         response = await client
             .send(req)
@@ -233,6 +241,26 @@ class ApiClient {
       );
     }
     return payload;
+  }
+
+  Future<String> uploadCover(
+    List<int> bytes,
+    String filename,
+    String type,
+  ) async {
+    final file = http.MultipartFile.fromBytes(
+      'file',
+      bytes,
+      filename: filename,
+      contentType: http.MediaType('image', type),
+    );
+    final result = await request('POST', '/media/images', file: file);
+    final data = result['data'];
+    final url = data is Map ? data['url'] : null;
+    if (url is! String || url.isEmpty) {
+      throw const ApiException('Alamat gambar tidak valid.');
+    }
+    return url;
   }
 
   Future<dynamic> get(String path, {Map<String, String>? query}) async =>

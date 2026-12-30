@@ -1,3 +1,10 @@
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../../core/widgets/service_cover.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/models/talent.dart';
@@ -61,6 +68,46 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
   );
   late String _kategori = _normalisasiKategori(widget.talent?.category);
   bool _memuat = false;
+  bool _memilih = false;
+  late String _image = widget.talent?.image ?? '';
+  ({Uint8List bytes, String name, String type})? _cover;
+
+  Future<void> _pilihCover() async {
+    setState(() => _memilih = true);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(
+            label: 'Gambar',
+            extensions: ['jpg', 'jpeg', 'png', 'webp'],
+            mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+            uniformTypeIdentifiers: [
+              'public.jpeg',
+              'public.png',
+              'org.webmproject.webp',
+            ],
+          ),
+        ],
+      );
+      if (file == null || !mounted) return;
+      final extension = file.name.split('.').last.toLowerCase();
+      final type = extension == 'jpg' ? 'jpeg' : extension;
+      if (!const ['jpeg', 'png', 'webp'].contains(type) ||
+          await file.length() > 5 * 1024 * 1024) {
+        if (mounted) {
+          pesanInfo(context, 'Pilih JPG, PNG, atau WebP maksimal 5 MB.');
+        }
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() => _cover = (bytes: bytes, name: file.name, type: type));
+    } catch (_) {
+      if (mounted) pesanInfo(context, 'Gambar tidak bisa dibuka.');
+    } finally {
+      if (mounted) setState(() => _memilih = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -78,7 +125,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
   }
 
   Future<void> _simpan() async {
-    if (_memuat || !validasiForm(_formKey)) return;
+    if (_memuat || _memilih || !validasiForm(_formKey)) return;
     final store = DemoStore.instance;
     final pengguna = store.pengguna;
     if (!store.isPenyedia || pengguna == null) {
@@ -123,10 +170,25 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
             portfolioUrl: link.isEmpty ? null : link,
           );
     setState(() => _memuat = true);
-    final berhasil = await jalankanAksi(
-      context,
-      () => store.simpanTalent(talent, baru: !_edit),
-    );
+    final berhasil = await jalankanAksi(context, () async {
+      final cover = _cover;
+      if (cover != null) {
+        final url = await ApiClient.instance.uploadCover(
+          cover.bytes,
+          cover.name,
+          cover.type,
+        );
+        if (mounted) {
+          setState(() {
+            _image = url;
+            _cover = null;
+          });
+        }
+        await store.simpanTalent(talent.copyWith(image: url), baru: !_edit);
+        return;
+      }
+      await store.simpanTalent(talent.copyWith(image: _image), baru: !_edit);
+    });
     if (!mounted) return;
     setState(() => _memuat = false);
     if (!berhasil) return;
@@ -136,6 +198,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
 
   @override
   Widget build(BuildContext context) {
+    final punyaCover = _cover != null || ServiceCover.isCustom(_image);
     final store = DemoStore.instance;
     if (!store.isPenyedia ||
         (_edit && widget.talent!.ownerId != store.pengguna?.id)) {
@@ -153,6 +216,47 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'Cover jasa',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: _cover == null
+                      ? ServiceCover(category: _kategori, image: _image)
+                      : Image.memory(
+                          _cover!.bytes,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stack) => const Center(
+                            child: Text('Gambar tidak bisa ditampilkan'),
+                          ),
+                        ),
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: _memuat || _memilih ? null : _pilihCover,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(punyaCover ? 'Ganti foto' : 'Pilih foto'),
+                  ),
+                  if (punyaCover)
+                    TextButton(
+                      onPressed: _memuat || _memilih
+                          ? null
+                          : () => setState(() {
+                              _cover = null;
+                              _image = '';
+                            }),
+                      child: const Text('Hapus foto'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -184,10 +288,22 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
                           labelText: 'Kategori',
                         ),
                         items: const [
-                          DropdownMenuItem(value: 'desain', child: Text('Desain')),
-                          DropdownMenuItem(value: 'koding', child: Text('Koding')),
-                          DropdownMenuItem(value: 'video', child: Text('Video')),
-                          DropdownMenuItem(value: 'konten', child: Text('Konten')),
+                          DropdownMenuItem(
+                            value: 'desain',
+                            child: Text('Desain'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'koding',
+                            child: Text('Koding'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'video',
+                            child: Text('Video'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'konten',
+                            child: Text('Konten'),
+                          ),
                           DropdownMenuItem(value: 'foto', child: Text('Foto')),
                         ],
                         onChanged: (v) {
@@ -425,7 +541,7 @@ class _TambahJasaPageState extends State<TambahJasaPage> {
               ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: _memuat ? null : _simpan,
+                onPressed: _memuat || _memilih ? null : _simpan,
                 child: _memuat
                     ? const SizedBox(
                         width: 20,
